@@ -1992,12 +1992,30 @@ IDirect3DDevice9 pd3dDevice;
 SDL_Window *window = NULL;
 #endif
 
+#ifdef __APPLE__
+static void ToggleFullscreen()
+{
+	bool fullscreen = (SDL_GetWindowFlags( window ) & SDL_WINDOW_FULLSCREEN) != 0;
+	// the resize event that follows updates the viewport and fonts
+	if( SDL_SetWindowFullscreen( window, fullscreen ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP ) == 0 )
+		SDL_ShowCursor( fullscreen ? SDL_ENABLE : SDL_DISABLE );
+}
+#endif
+
 bool process_events()
 {
     SDL_Event event;
     while( SDL_PollEvent( &event ) ) {
         switch( event.type ) {
         case SDL_KEYDOWN:
+#ifdef __APPLE__
+			// Cmd+key is a shortcut, never a game key
+			if( event.key.keysym.mod & KMOD_GUI ) {
+				if( event.key.keysym.sym == SDLK_RETURN && !event.key.repeat )
+					ToggleFullscreen();
+				break;
+			}
+#endif
 			keyPress = event.key.keysym.sym;
 			// some special cases for French keyboards
 			if((event.key.keysym.mod & KMOD_SHIFT) == 0)
@@ -2230,10 +2248,26 @@ static void ApplyScreenSize( int width, int height )
 	if( width < 1 ) width = 1;
 	if( height < 1 ) height = 1;
 
+	int left = 0, bottom = 0;
+#ifdef __APPLE__
+	if( SDL_GetWindowFlags( window ) & SDL_WINDOW_FULLSCREEN )
+	{
+		// Keep the window's aspect ratio in full screen, with black bars
+		float aspect = wideScreen ? (800.0f / 480.0f) : (4.0f / 3.0f);
+		int fullWidth = width, fullHeight = height;
+		if( width > height * aspect )
+			width = static_cast<int>(height * aspect + 0.5f);
+		else
+			height = static_cast<int>(width / aspect + 0.5f);
+		left = (fullWidth - width) / 2;
+		bottom = (fullHeight - height) / 2;
+	}
+#endif
+
 	g_screenWidth = width;
 	g_screenHeight = height;
 
-	glViewport( 0, 0, width, height );
+	glViewport( left, bottom, width, height );
 	glMatrixMode( GL_PROJECTION );
 	glLoadIdentity();
 	glOrtho( 0, width, height, 0, 0, FURTHEST_Z );
@@ -2423,6 +2457,9 @@ int main(int argc, const char** argv)
 	int screenH, screenW;
 #ifdef USE_SDL2
 	flags = SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE;
+#ifdef __APPLE__
+	flags |= SDL_WINDOW_ALLOW_HIGHDPI;	// draw at full Retina resolution
+#endif
 #else
 	flags = SDL_OPENGL | SDL_DOUBLEBUF;
 #endif
