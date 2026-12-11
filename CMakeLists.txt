@@ -128,9 +128,11 @@ else()
     list(APPEND STUNT_SOURCES
         dx_linux.cpp
         sound_openal.cpp
+        platform/gamepad.cpp
     )
     list(APPEND STUNT_HEADERS
         dx_linux.h
+        platform/gamepad.h
     )
 endif()
 
