@@ -89,3 +89,18 @@ On Pandora
 Here is a video on StuntCarRemake running on the OpenPandora
 
 Original project is here: http://sourceforge.net/projects/stuntcarremake/
+
+## Licence
+
+The code of this project - its sources, build files and packaging - is licensed
+under the [GNU Lesser General Public License version 3](https://www.gnu.org/licenses/lgpl-3.0.html),
+or at your option any later version (`LGPL-3.0-or-later`). See
+[LICENSE](LICENSE) for the full text.
+
+That grant does not cover the game's own content (`Bitmap/`, `Sounds/`,
+`Tracks/`, the icons and the disassembly kept in `Reference only/`), nor the
+third-party components the port carries with it: the Microsoft DXUT framework
+in `Common/`, `stb_image.h`, the DejaVu font, and the OpenAL code adapted from
+the Forsaken/ProjectX port by chino. It also does not reach the text inherited
+from the unlicensed SourceForge release this port started from - only the work
+added here since. See [THIRD-PARTY.md](THIRD-PARTY.md) for the item-by-item list.

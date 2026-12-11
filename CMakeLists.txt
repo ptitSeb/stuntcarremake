@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: LGPL-3.0-or-later
+# SPDX-FileCopyrightText: 2012-2026 ptitSeb and contributors
+#
+# Part of Stunt Car Racer Remake, licensed under the GNU Lesser General
+# Public License v3 or later. See LICENSE and THIRD-PARTY.md.
 cmake_minimum_required(VERSION 3.20)
 
 project(StuntCarRacer VERSION 0.0.3 LANGUAGES CXX)
