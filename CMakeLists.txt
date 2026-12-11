@@ -137,6 +137,29 @@ endif()
 if(STUNT_PLATFORM STREQUAL "WINDOWS")
     add_executable(stuntcarracer WIN32 ${STUNT_SOURCES} ${STUNT_HEADERS})
     set_target_properties(stuntcarracer PROPERTIES OUTPUT_NAME StuntCarRacer)
+elseif(STUNT_PLATFORM STREQUAL "MACOS")
+    # StuntCarRacer.app, with the data files in Contents/Resources
+    set(STUNT_BUNDLE_ID "io.github.ptitseb.stuntcarremake" CACHE STRING "macOS bundle identifier")
+    add_executable(stuntcarracer MACOSX_BUNDLE ${STUNT_SOURCES} ${STUNT_HEADERS})
+    foreach(_stunt_dir Tracks Sounds Bitmap)
+        file(GLOB _stunt_files CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/${_stunt_dir}/*")
+        target_sources(stuntcarracer PRIVATE ${_stunt_files})
+        set_source_files_properties(${_stunt_files} PROPERTIES
+            HEADER_FILE_ONLY ON
+            MACOSX_PACKAGE_LOCATION "Resources/${_stunt_dir}")
+    endforeach()
+    set(_stunt_files
+        "${CMAKE_CURRENT_SOURCE_DIR}/DejaVuSans-Bold.ttf"
+        "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE-DejaVu"
+        "${CMAKE_CURRENT_SOURCE_DIR}/platform/macos/AppIcon.icns")
+    target_sources(stuntcarracer PRIVATE ${_stunt_files})
+    set_source_files_properties(${_stunt_files} PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+    set_target_properties(stuntcarracer PROPERTIES
+        OUTPUT_NAME StuntCarRacer
+        MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/platform/macos/Info.plist.in"
+        MACOSX_BUNDLE_GUI_IDENTIFIER "${STUNT_BUNDLE_ID}"
+        MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
+        MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}")
 else()
     add_executable(stuntcarracer ${STUNT_SOURCES} ${STUNT_HEADERS})
 endif()
@@ -381,4 +404,4 @@ else()
     )
 endif()
 
-install(TARGETS stuntcarracer RUNTIME DESTINATION bin)
+install(TARGETS stuntcarracer RUNTIME DESTINATION bin BUNDLE DESTINATION .)
