@@ -2261,8 +2261,9 @@ int main(int argc, const char** argv)
 	// get executable folder and cd into it...
 	// this is linux only, will not work on BSD or macOS
 	char buf[500];
-	ssize_t bufsized = readlink("/proc/self/exe", buf, sizeof(buf));
+	ssize_t bufsized = readlink("/proc/self/exe", buf, sizeof(buf)-1);
 	if(bufsized>0) {
+		buf[bufsized] = 0;	// readlink() doesn't terminate the string
 		char* p = strrchr(buf, '/');
 		if(*p) {
 			*p=0;
