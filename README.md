@@ -8,7 +8,7 @@ This is a port to Linux & OpenPandora of Stunt Car Racer Remake, a windows remak
 
 The game is built with CMake. Select the target platform with the
 `STUNT_PLATFORM` cache variable: `LINUX` (default on desktop), `PANDORA`,
-`PYRA`, `ODROID`, `ODROIDN1` or `CHIP`.
+`PYRA`, `ODROID`, `ODROIDN1`, `CHIP` or `MACOS` (default on a Mac).
 
 ### Linux
 
@@ -24,6 +24,21 @@ Useful options:
 - `STUNT_32BIT=ON` builds a 32-bit executable
 - `-DCMAKE_BUILD_TYPE=Debug|Release|Profile` selects the build configuration
   (default: `Release`)
+
+### macOS
+
+With [Homebrew](https://brew.sh):
+
+```sh
+brew install cmake pkg-config sdl2 sdl2_ttf openal-soft glm
+export PKG_CONFIG_PATH="$(brew --prefix openal-soft)/lib/pkgconfig"
+cmake -S . -B build -DSTUNT_PLATFORM=MACOS
+cmake --build build -j
+./build/stuntcarracer
+```
+
+Run it from the repository folder, so that it finds its data files. It always
+uses SDL2. Tested on Apple Silicon.
 
 ### Windows (Visual Studio)
 

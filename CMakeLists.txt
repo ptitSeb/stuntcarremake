@@ -35,13 +35,15 @@ if(WIN32)
     set(_stunt_default_platform WINDOWS)
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Emscripten")
     set(_stunt_default_platform EMSCRIPTEN)
+elseif(APPLE)
+    set(_stunt_default_platform MACOS)
 else()
     set(_stunt_default_platform LINUX)
 endif()
 
 set(STUNT_PLATFORM "${_stunt_default_platform}" CACHE STRING "Target platform")
 set_property(CACHE STUNT_PLATFORM PROPERTY STRINGS
-    LINUX PANDORA PYRA ODROID ODROIDN1 CHIP EMSCRIPTEN WINDOWS)
+    LINUX PANDORA PYRA ODROID ODROIDN1 CHIP EMSCRIPTEN WINDOWS MACOS)
 
 set(STUNT_LINUX_PLATFORMS LINUX PANDORA PYRA ODROID ODROIDN1 CHIP)
 
@@ -52,6 +54,10 @@ if(STUNT_PLATFORM STREQUAL "WINDOWS")
 elseif(STUNT_PLATFORM STREQUAL "EMSCRIPTEN")
     if(NOT CMAKE_SYSTEM_NAME STREQUAL "Emscripten")
         message(FATAL_ERROR "STUNT_PLATFORM=EMSCRIPTEN requires the Emscripten toolchain file")
+    endif()
+elseif(STUNT_PLATFORM STREQUAL "MACOS")
+    if(NOT APPLE)
+        message(FATAL_ERROR "STUNT_PLATFORM=MACOS requires a macOS toolchain")
     endif()
 elseif(STUNT_PLATFORM IN_LIST STUNT_LINUX_PLATFORMS)
     if(WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Emscripten")
@@ -68,7 +74,7 @@ set(STUNT_GL4ES_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../gl4es" CACHE PATH "gl4es roo
 set(STUNT_GLM_DIR "" CACHE PATH "Optional GLM include directory hint")
 set(STUNT_DXSDK_DIR "" CACHE PATH "Microsoft DirectX SDK (June 2010) root directory")
 
-if(STUNT_PLATFORM STREQUAL "EMSCRIPTEN")
+if(STUNT_PLATFORM STREQUAL "EMSCRIPTEN" OR STUNT_PLATFORM STREQUAL "MACOS")
     set(STUNT_SDL2 ON CACHE BOOL "Use SDL 2 instead of SDL 1.2" FORCE)
 endif()
 
@@ -193,6 +199,11 @@ elseif(STUNT_PLATFORM STREQUAL "CHIP")
     list(APPEND STUNT_PLATFORM_LINK_OPTIONS -mcpu=cortex-a8 -mfpu=neon -mfloat-abi=hard)
 elseif(STUNT_PLATFORM STREQUAL "EMSCRIPTEN")
     list(APPEND STUNT_PLATFORM_DEFINITIONS linux USE_SDL2 SOUND_OPENAL)
+elseif(STUNT_PLATFORM STREQUAL "MACOS")
+    # The sources use "linux" to mean "not Windows"
+    list(APPEND STUNT_PLATFORM_DEFINITIONS linux MACOS SOUND_OPENAL GL_SILENCE_DEPRECATION)
+    # No fused multiply-add, so floating point results match the x86 builds
+    list(APPEND STUNT_PLATFORM_COMPILE_OPTIONS -ffp-contract=off)
 endif()
 
 if(NOT STUNT_PLATFORM STREQUAL "WINDOWS" AND NOT STUNT_PLATFORM STREQUAL "EMSCRIPTEN")
