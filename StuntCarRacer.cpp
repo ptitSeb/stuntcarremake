@@ -1427,11 +1427,21 @@ void RenderText( double fTime )
 			float base_height = static_cast<float>(BASE_HEIGHT);
 		float scaleY = static_cast<float>(pd3dsdBackBuffer->Height) / base_height;
 		
+#ifdef linux
+		// DejaVu Sans is wider than Arial, which Windows uses, so it has its own positions
+		long opponentsDistance = CalculateOpponentsDistance();
+		txtHelper.SetInsertionPos( static_cast<int>((75+(wideScreen?80:0)) * textScale), static_cast<int>((BASE_HEIGHT - 52.0f) * scaleY) );
+		txtHelper.DrawFormattedTextLine( L"L" STRING L"        B%02d", lapText, boostReserve );
+		// the plus sign is wider than the minus sign
+		txtHelper.SetInsertionPos( static_cast<int>(((opponentsDistance >= 0 ? 69 : 76)+(wideScreen?80:0)) * textScale), static_cast<int>((BASE_HEIGHT - 29.0f) * scaleY) );
+		txtHelper.DrawFormattedTextLine( L"         %+05d", opponentsDistance );
+#else
 		// Boost text - positioned in top dashboard box
 		txtHelper.SetInsertionPos( static_cast<int>((88+(wideScreen?80:0)) * textScale), static_cast<int>((BASE_HEIGHT - 48.0f) * scaleY) );
 		txtHelper.DrawFormattedTextLine( L"L" STRING L"       B%02d", lapText, boostReserve );			// Distance text - positioned in bottom dashboard box
 			txtHelper.SetInsertionPos( static_cast<int>((84+(wideScreen?80:0)) * textScale), static_cast<int>((BASE_HEIGHT - 25.0f) * scaleY) );
 			txtHelper.DrawFormattedTextLine( L"        %+05d", CalculateOpponentsDistance() );
+#endif
 
 			txtHelper.End();
 
