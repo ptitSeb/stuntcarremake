@@ -2296,7 +2296,16 @@ int main(int argc, const char** argv)
 	sprintf(maintitle, "StuntCarRemake v%d.%02d.%02d", V_MAJOR, V_MINOR, V_PATCH);
 	printf("%s\n", maintitle);
 	// get executable folder and cd into it...
-	// this is linux only, will not work on BSD or macOS
+#ifdef __APPLE__
+	// in an app bundle, the base path is Contents/Resources
+	char *basePath = SDL_GetBasePath();
+	if(basePath) {
+		chdir(basePath);
+		printf("chdir(\"%s\")\n", basePath);
+		SDL_free(basePath);
+	}
+#else
+	// this is linux only, will not work on BSD
 	char buf[500];
 	ssize_t bufsized = readlink("/proc/self/exe", buf, sizeof(buf)-1);
 	if(bufsized>0) {
@@ -2308,6 +2317,7 @@ int main(int argc, const char** argv)
 			printf("chdir(\"%s\")\n", buf);
 		}
 	}
+#endif
 #ifdef USE_SDL2
 	SDL_GLContext context = NULL;
 	if(SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER | SDL_INIT_JOYSTICK)==-1) {
