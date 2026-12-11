@@ -140,7 +140,10 @@ if(STUNT_PLATFORM STREQUAL "WINDOWS")
 elseif(STUNT_PLATFORM STREQUAL "MACOS")
     # StuntCarRacer.app, with the data files in Contents/Resources
     set(STUNT_BUNDLE_ID "io.github.ptitseb.stuntcarremake" CACHE STRING "macOS bundle identifier")
-    add_executable(stuntcarracer MACOSX_BUNDLE ${STUNT_SOURCES} ${STUNT_HEADERS})
+    enable_language(OBJCXX)
+    add_executable(stuntcarracer MACOSX_BUNDLE ${STUNT_SOURCES} ${STUNT_HEADERS}
+        platform/macos/window.mm platform/macos/window.h)
+    target_link_libraries(stuntcarracer PRIVATE "-framework Cocoa")
     foreach(_stunt_dir Tracks Sounds Bitmap)
         file(GLOB _stunt_files CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/${_stunt_dir}/*")
         target_sources(stuntcarracer PRIVATE ${_stunt_files})

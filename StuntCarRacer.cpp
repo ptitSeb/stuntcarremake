@@ -39,6 +39,9 @@
 #include "wavefunctions.h"
 #include "Atlas.h"
 #include "version.h"
+#ifdef __APPLE__
+#include "platform/macos/window.h"
+#endif
 
 #ifdef linux
 #include <unistd.h>
@@ -2214,6 +2217,13 @@ static void ConstrainWindowAspect( int *width, int *height )
 	if( SDL_GetWindowFlags( window ) & (SDL_WINDOW_FULLSCREEN | SDL_WINDOW_FULLSCREEN_DESKTOP) )
 		return;
 
+#ifdef __APPLE__
+	// Resizing the window here would fight with macOS while it zooms the window.
+	// Set on every resize, because SDL clears it when leaving full screen.
+	SetWindowAspect( window, wideScreen ? 800.0f : 4.0f, wideScreen ? 480.0f : 3.0f );
+	return;
+#endif
+
 	float targetAspect = wideScreen ? (800.0f / 480.0f) : (4.0f / 3.0f);
 	float currentAspect = static_cast<float>(*width) / static_cast<float>(*height);
 
@@ -2614,6 +2624,9 @@ int main(int argc, const char** argv)
 	// Choose the logical layout from the window aspect ratio. The Windows build
 	// uses the same 3:2 threshold to select widescreen or standard layout.
 	wideScreen = (screenW * 2 >= screenH * 3);
+#ifdef __APPLE__
+	SetWindowAspect( window, wideScreen ? 800.0f : 4.0f, wideScreen ? 480.0f : 3.0f );
+#endif
 
 	int drawableW = screenW;
 	int drawableH = screenH;
