@@ -5,7 +5,7 @@
 #include "dx_linux.h"
 
 // Gamepad support for the SDL2 builds, with the same driving controls as the
-// XInput code in CarControl() (Car_Behaviour.cpp).
+// XInput code in CarControl() (Car_Behaviour.cpp), plus the D-pad for turning.
 
 void GamepadInit();
 
