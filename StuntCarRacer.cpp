@@ -39,6 +39,9 @@
 #include "wavefunctions.h"
 #include "Atlas.h"
 #include "version.h"
+#ifdef __APPLE__
+#include "platform/macos/window.h"
+#endif
 
 #ifdef linux
 #include <unistd.h>
@@ -1992,12 +1995,30 @@ IDirect3DDevice9 pd3dDevice;
 SDL_Window *window = NULL;
 #endif
 
+#ifdef __APPLE__
+static void ToggleFullscreen()
+{
+	bool fullscreen = (SDL_GetWindowFlags( window ) & SDL_WINDOW_FULLSCREEN) != 0;
+	// the resize event that follows updates the viewport and fonts
+	if( SDL_SetWindowFullscreen( window, fullscreen ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP ) == 0 )
+		SDL_ShowCursor( fullscreen ? SDL_ENABLE : SDL_DISABLE );
+}
+#endif
+
 bool process_events()
 {
     SDL_Event event;
     while( SDL_PollEvent( &event ) ) {
         switch( event.type ) {
         case SDL_KEYDOWN:
+#ifdef __APPLE__
+			// Cmd+key is a shortcut, never a game key
+			if( event.key.keysym.mod & KMOD_GUI ) {
+				if( event.key.keysym.sym == SDLK_RETURN && !event.key.repeat )
+					ToggleFullscreen();
+				break;
+			}
+#endif
 			keyPress = event.key.keysym.sym;
 			// some special cases for French keyboards
 			if((event.key.keysym.mod & KMOD_SHIFT) == 0)
@@ -2196,6 +2217,13 @@ static void ConstrainWindowAspect( int *width, int *height )
 	if( SDL_GetWindowFlags( window ) & (SDL_WINDOW_FULLSCREEN | SDL_WINDOW_FULLSCREEN_DESKTOP) )
 		return;
 
+#ifdef __APPLE__
+	// Resizing the window here would fight with macOS while it zooms the window.
+	// Set on every resize, because SDL clears it when leaving full screen.
+	SetWindowAspect( window, wideScreen ? 800.0f : 4.0f, wideScreen ? 480.0f : 3.0f );
+	return;
+#endif
+
 	float targetAspect = wideScreen ? (800.0f / 480.0f) : (4.0f / 3.0f);
 	float currentAspect = static_cast<float>(*width) / static_cast<float>(*height);
 
@@ -2230,10 +2258,26 @@ static void ApplyScreenSize( int width, int height )
 	if( width < 1 ) width = 1;
 	if( height < 1 ) height = 1;
 
+	int left = 0, bottom = 0;
+#ifdef __APPLE__
+	if( SDL_GetWindowFlags( window ) & SDL_WINDOW_FULLSCREEN )
+	{
+		// Keep the window's aspect ratio in full screen, with black bars
+		float aspect = wideScreen ? (800.0f / 480.0f) : (4.0f / 3.0f);
+		int fullWidth = width, fullHeight = height;
+		if( width > height * aspect )
+			width = static_cast<int>(height * aspect + 0.5f);
+		else
+			height = static_cast<int>(width / aspect + 0.5f);
+		left = (fullWidth - width) / 2;
+		bottom = (fullHeight - height) / 2;
+	}
+#endif
+
 	g_screenWidth = width;
 	g_screenHeight = height;
 
-	glViewport( 0, 0, width, height );
+	glViewport( left, bottom, width, height );
 	glMatrixMode( GL_PROJECTION );
 	glLoadIdentity();
 	glOrtho( 0, width, height, 0, 0, FURTHEST_Z );
@@ -2296,7 +2340,16 @@ int main(int argc, const char** argv)
 	sprintf(maintitle, "StuntCarRemake v%d.%02d.%02d", V_MAJOR, V_MINOR, V_PATCH);
 	printf("%s\n", maintitle);
 	// get executable folder and cd into it...
-	// this is linux only, will not work on BSD or macOS
+#ifdef __APPLE__
+	// in an app bundle, the base path is Contents/Resources
+	char *basePath = SDL_GetBasePath();
+	if(basePath) {
+		chdir(basePath);
+		printf("chdir(\"%s\")\n", basePath);
+		SDL_free(basePath);
+	}
+#else
+	// this is linux only, will not work on BSD
 	char buf[500];
 	ssize_t bufsized = readlink("/proc/self/exe", buf, sizeof(buf)-1);
 	if(bufsized>0) {
@@ -2308,6 +2361,7 @@ int main(int argc, const char** argv)
 			printf("chdir(\"%s\")\n", buf);
 		}
 	}
+#endif
 #ifdef USE_SDL2
 	SDL_GLContext context = NULL;
 	if(SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER | SDL_INIT_JOYSTICK)==-1) {
@@ -2413,6 +2467,9 @@ int main(int argc, const char** argv)
 	int screenH, screenW;
 #ifdef USE_SDL2
 	flags = SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE;
+#ifdef __APPLE__
+	flags |= SDL_WINDOW_ALLOW_HIGHDPI;	// draw at full Retina resolution
+#endif
 #else
 	flags = SDL_OPENGL | SDL_DOUBLEBUF;
 #endif
@@ -2567,6 +2624,9 @@ int main(int argc, const char** argv)
 	// Choose the logical layout from the window aspect ratio. The Windows build
 	// uses the same 3:2 threshold to select widescreen or standard layout.
 	wideScreen = (screenW * 2 >= screenH * 3);
+#ifdef __APPLE__
+	SetWindowAspect( window, wideScreen ? 800.0f : 4.0f, wideScreen ? 480.0f : 3.0f );
+#endif
 
 	int drawableW = screenW;
 	int drawableH = screenH;

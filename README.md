@@ -34,11 +34,13 @@ brew install cmake pkg-config sdl2 sdl2_ttf openal-soft glm
 export PKG_CONFIG_PATH="$(brew --prefix openal-soft)/lib/pkgconfig"
 cmake -S . -B build -DSTUNT_PLATFORM=MACOS
 cmake --build build -j
-./build/stuntcarracer
+open build/StuntCarRacer.app
 ```
 
-Run it from the repository folder, so that it finds its data files. It always
-uses SDL2. Tested on Apple Silicon.
+This makes an app with the data files inside. It still needs the Homebrew
+libraries to run. It always uses SDL2. Tested on Apple Silicon.
+
+Cmd+Return switches full screen on and off.
 
 ### Windows (Visual Studio)
 
