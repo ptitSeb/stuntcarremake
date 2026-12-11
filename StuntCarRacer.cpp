@@ -91,6 +91,7 @@ int g_screenHeight = BASE_HEIGHT;
 
 static long frameGap = DEFAULT_FRAME_GAP;
 static bool bFrameMoved = FALSE;
+static bool bReversePressed = FALSE;	// R key pressed (SDL), remembered until the next game step
 
 bool bShowStats = FALSE;
 bool bNewGame = FALSE;
@@ -1058,9 +1059,10 @@ static float lastFrame = 0.0f;
 		StopEngineSound();
 	}
 
-	if ((GameMode == GAME_IN_PROGRESS) && (keyPress == 'R'))
+	if ((GameMode == GAME_IN_PROGRESS) && ((keyPress == 'R') || bReversePressed))
 	{
 		// point car in opposite direction
+		bReversePressed = FALSE;
 		player1_y_angle += _180_DEGREES;
 		player1_y_angle &= (MAX_ANGLE-1);
 		INITIALISE_PLAYER = TRUE;
@@ -2062,6 +2064,13 @@ bool process_events()
 						// reset all animated objects
 						ResetDrawBridge();
 					}
+					break;
+
+				case SDLK_r:
+#ifdef USE_SDL2
+					if (event.key.repeat) break;	// turn once only while the key is held
+#endif
+					if (GameMode == GAME_IN_PROGRESS) bReversePressed = TRUE;
 					break;
 
 				case SDLK_o:
