@@ -1,0 +1,67 @@
+# SPDX-License-Identifier: LGPL-3.0-or-later
+#
+# Builds the game on Linux (SDL 1.2 and SDL 2) and macOS on every push and pull request.
+# Windows and Emscripten are not built here: they need the DirectX SDK and gl4es.
+
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Linux (${{ matrix.sdl }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - sdl: SDL 1.2
+            sdl2: OFF
+            packages: libsdl1.2-dev libsdl-image1.2-dev libsdl-ttf2.0-dev
+          - sdl: SDL 2
+            sdl2: ON
+            packages: libsdl2-dev libsdl2-ttf-dev
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake pkg-config \
+            libopenal-dev libglm-dev libgl-dev libglu1-mesa-dev ${{ matrix.packages }}
+
+      - name: Configure
+        run: cmake -S . -B build -DSTUNT_PLATFORM=LINUX -DSTUNT_SDL2=${{ matrix.sdl2 }} -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build -j "$(nproc)"
+
+      # An unknown option makes the game print its options and exit, before it opens a window
+      - name: Check that it starts
+        run: ./build/stuntcarracer --ci-check | grep "Options are"
+
+  macos:
+    name: macOS
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install dependencies
+        run: brew install pkg-config sdl2 sdl2_ttf openal-soft glm
+
+      - name: Configure
+        run: |
+          export PKG_CONFIG_PATH="$(brew --prefix openal-soft)/lib/pkgconfig"
+          cmake -S . -B build -DSTUNT_PLATFORM=MACOS -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build -j "$(sysctl -n hw.ncpu)"
+
+      - name: Check that it starts
+        run: ./build/StuntCarRacer.app/Contents/MacOS/StuntCarRacer --ci-check | grep "Options are"
