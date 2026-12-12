@@ -94,6 +94,7 @@ Controls are:
 On Linux / Windows
  4 Arrows for Turning / Accelerate / Brake
  Space for Boost
+ I switches smooth drawing on and off (SDL2 builds, see below)
 
 With a gamepad (Windows, and SDL2 builds)
 Buttons are named Xbox style, with the PlayStation names in brackets.
@@ -109,6 +110,14 @@ On Pandora
  (X) Accelerate
  (B) Brake
  (R) Boost
+
+## Smooth drawing
+
+SDL2 builds can draw at the screen's refresh rate instead of at each physics
+step. Each picture is drawn part way between the last two physics steps, so the
+picture is about one step (roughly 120 ms) behind the game. The physics and the
+50 Hz game tick are not changed. It is off by default: start the game with
+`--smooth`, or press I while playing.
 
 [![Play on Youtube](https://img.youtube.com/vi/qKTFntQtG6E/0.jpg)](https://www.youtube.com/watch?v=qKTFntQtG6E)
 

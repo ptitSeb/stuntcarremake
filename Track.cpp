@@ -1992,6 +1992,21 @@ DWORD colour;
 }
 
 
+// Copy the shadow's vertices, so that it can be drawn between physics steps. Returns the number of vertices
+long GetShadowVertices( D3DXVECTOR3 *vertices )
+{
+	UTVERTEX *pVertices;
+	if( FAILED( pShadowVB->Lock( 0, 0, (void**)&pVertices, 0 ) ) )
+		return 0;
+
+	for (long i = 0; i < numShadowVertices; i++)
+		vertices[i] = pVertices[i].pos;
+
+	pShadowVB->Unlock();
+	return numShadowVertices;
+}
+
+
 // Create piece in vertex buffer as TRIANGLELIST
 static void CreateUpdatePieceInVBMode1( long piece, long face, UTVERTEX *pVertices, bool create )		// piece was called roadSection
 {

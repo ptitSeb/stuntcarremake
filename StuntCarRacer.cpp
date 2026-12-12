@@ -39,6 +39,7 @@
 #include "wavefunctions.h"
 #include "Atlas.h"
 #include "version.h"
+#include "render/smooth.h"
 #ifdef __APPLE__
 #include "platform/macos/window.h"
 #endif
@@ -95,6 +96,14 @@ int g_screenHeight = BASE_HEIGHT;
 
 static long frameGap = DEFAULT_FRAME_GAP;
 static bool bFrameMoved = FALSE;
+
+// Smooth drawing needs SDL2, to find the refresh rate and wait for the screen
+#if defined(USE_SDL2) && !defined(__EMSCRIPTEN__)
+#define SMOOTH_DRAWING
+static bool bSmoothDrawing = FALSE;			// --smooth, or the I key while playing
+static bool bSmoothPicture = FALSE;			// drawing between steps now, so FinishGameTick does the game logic
+static double smoothLabelEndTime = 0.0;		// when to stop showing whether it is on
+#endif
 static bool bReversePressed = FALSE;	// R key pressed (SDL), remembered until the next game step
 
 bool bShowStats = FALSE;
@@ -1356,6 +1365,20 @@ extern long new_damage;
 extern long opponentsID;
 extern WCHAR *opponentNames[];
 
+// Race finished text is shown for six seconds, then the game ends
+static void CheckRaceEnd( double currentTime )
+{
+	if (!raceFinished)
+		return;
+
+	if (gameEndTime == 0.0)
+		gameEndTime = currentTime;
+
+	if ((currentTime - gameEndTime) > 6.0)
+		GameMode = GAME_OVER;
+}
+
+
 void RenderText( double fTime )
 {
     // The helper object simply helps keep track of text position, and color
@@ -1421,6 +1444,13 @@ void RenderText( double fTime )
 			// Show car speed, damage and race details
 			const D3DSURFACE_DESC *pd3dsdBackBuffer = DXUTGetBackBufferSurfaceDesc();
 			WCHAR lapText[3] = L"  ";
+#ifdef SMOOTH_DRAWING
+			if (DXUTGetTime() < smoothLabelEndTime)
+			{
+				txtHelper.SetInsertionPos( static_cast<int>((250+(wideScreen?80:0)) * textScale), static_cast<int>(pd3dsdBackBuffer->Height-15*18*textScale) );
+				txtHelper.DrawTextLine( bSmoothDrawing ? L"Smooth drawing: on" : L"Smooth drawing: off" );
+			}
+#endif
 			// Output opponent's name for four seconds at race start
 			if (((DXUTGetTime() - gameStartTime) < 4.0) && (opponentsID != NO_OPPONENT))
 			{
@@ -1475,15 +1505,11 @@ void RenderText( double fTime )
 				txtHelperLarge.Begin();
 
 				double currentTime = DXUTGetTime(), diffTime;
-				if (gameEndTime == 0.0)
-					gameEndTime = currentTime;
-
-				// Show race finished text for six seconds, then end the game
+#ifdef SMOOTH_DRAWING
+				if (!bSmoothPicture)
+#endif
+					CheckRaceEnd( currentTime );
 				diffTime = currentTime - gameEndTime;
-				if (diffTime > 6.0)
-				{
-					GameMode = GAME_OVER;
-				}
 
 				if (GameMode == GAME_OVER)
 				{
@@ -1616,6 +1642,136 @@ D3DLIGHT9 light;
 
 
 //--------------------------------------------------------------------------------------
+// Smooth drawing between physics steps (see render/smooth.h)
+//--------------------------------------------------------------------------------------
+#ifdef SMOOTH_DRAWING
+extern long GetShadowVertices( D3DXVECTOR3 *vertices );
+extern void RemoveShadowTriangles( void );
+extern void StoreShadowTriangle( D3DXVECTOR3 v1, D3DXVECTOR3 v2, D3DXVECTOR3 v3, long other_colour );
+
+extern bool bMoveFlames;
+
+static bool smoothDrawing = FALSE;			// the game's own values below need to be put back
+static SmoothScene smoothGameScene;
+static D3DXMATRIX matSmoothView, matSmoothCar, matSmoothOpponentsCar;
+static long smooth_y, smooth_x_angle, smooth_y_angle, smooth_z_angle;
+
+static SmoothObject GetSmoothObject( double x, double y, double z, double x_angle, double y_angle, double z_angle )
+{
+	SmoothObject object = { x, y, z, x_angle, y_angle, z_angle };
+	return object;
+}
+
+static void SetShadow( const SmoothScene *scene )
+{
+	RemoveShadowTriangles();
+	for (long i = 0; i+2 < scene->numShadowVertices; i += 3)
+		StoreShadowTriangle( scene->shadow[i], scene->shadow[i+1], scene->shadow[i+2], 0 );
+}
+
+static long smoothTicks = 0;				// game ticks since the last physics step
+static double smoothFraction = 1.0;			// how far to draw from the previous step to the latest one
+
+// Store the scene if the physics has just run. Call after every OnFrameMove, even if no picture is drawn
+static void SmoothTick( void )
+{
+static bool cut = FALSE;
+const double units = 1 << LOG_PRECISION, radians = (2 * D3DX_PI) / 65536.0;
+
+	if ((GameMode != GAME_IN_PROGRESS) && (GameMode != GAME_OVER))
+	{
+		SmoothReset();
+		return;
+	}
+
+	if (bFrameMoved)
+	{
+		// viewpoint1_x and viewpoint1_z are already in drawing units
+		SmoothScene scene;
+		scene.camera = GetSmoothObject( viewpoint1_x, -viewpoint1_y/units, viewpoint1_z,
+										viewpoint1_x_angle*radians, viewpoint1_y_angle*radians, viewpoint1_z_angle*radians );
+		scene.player = GetSmoothObject( player1_x/units, -player1_y/units + VCAR_HEIGHT/3, player1_z/units,
+										player1_x_angle*radians, player1_y_angle*radians, player1_z_angle*radians );
+		scene.opponent = GetSmoothObject( opponent_x/units, -opponent_y/units + VCAR_HEIGHT/4, opponent_z/units,
+										  opponent_x_angle, opponent_y_angle, opponent_z_angle );
+		scene.numShadowVertices = GetShadowVertices( scene.shadow );
+		SmoothStep( &scene, cut );
+		smoothGameScene = scene;
+		smoothTicks = 0;
+		cut = FALSE;
+	}
+	else if (!bPaused)
+		++smoothTicks;
+
+	if (INITIALISE_PLAYER || bNewGame)
+		cut = TRUE;		// the next step will put the car somewhere else
+}
+
+static void BeginSmoothDrawing( IDirect3DDevice9 *pd3dDevice )
+{
+const double units = 1 << LOG_PRECISION, radians = (2 * D3DX_PI) / 65536.0;
+SmoothScene scene;
+
+	if (!bSmoothPicture || !SmoothGetScene( &scene, smoothFraction ))
+		return;
+
+	// Keep the game's own values, for EndSmoothDrawing to put back
+	smoothDrawing = TRUE;
+	pd3dDevice->GetTransform( D3DTS_VIEW, &matSmoothView );
+	matSmoothCar = matWorldCar;
+	matSmoothOpponentsCar = matWorldOpponentsCar;
+	smooth_y = viewpoint1_y;
+	smooth_x_angle = viewpoint1_x_angle;
+	smooth_y_angle = viewpoint1_y_angle;
+	smooth_z_angle = viewpoint1_z_angle;
+
+	D3DXMATRIX matView;
+	SmoothViewMatrix( &matView, &scene.camera );
+	pd3dDevice->SetTransform( D3DTS_VIEW, &matView );
+	SmoothCarMatrix( &matWorldCar, &scene.player );
+	SmoothCarMatrix( &matWorldOpponentsCar, &scene.opponent );
+	SetShadow( &scene );
+
+	// for DrawBackdrop
+	viewpoint1_y = lround( -scene.camera.y * units );
+	viewpoint1_x_angle = lround( scene.camera.x_angle / radians ) & (MAX_ANGLE-1);
+	viewpoint1_y_angle = lround( scene.camera.y_angle / radians ) & (MAX_ANGLE-1);
+	viewpoint1_z_angle = lround( scene.camera.z_angle / radians ) & (MAX_ANGLE-1);
+}
+
+static void EndSmoothDrawing( IDirect3DDevice9 *pd3dDevice )
+{
+	if (!smoothDrawing)
+		return;
+
+	smoothDrawing = FALSE;
+	pd3dDevice->SetTransform( D3DTS_VIEW, &matSmoothView );
+	matWorldCar = matSmoothCar;
+	matWorldOpponentsCar = matSmoothOpponentsCar;
+	SetShadow( &smoothGameScene );
+	viewpoint1_y = smooth_y;
+	viewpoint1_x_angle = smooth_x_angle;
+	viewpoint1_y_angle = smooth_y_angle;
+	viewpoint1_z_angle = smooth_z_angle;
+}
+
+// Game logic that is otherwise done while drawing. It must run exactly once per game tick:
+// the dust sound, for one, uses the same random numbers as the opponent.
+static void FinishGameTick( double fTime )
+{
+	if (GameMode == GAME_IN_PROGRESS)
+	{
+		DrawOtherGraphics();
+		if (bFrameMoved) UpdateDamage();
+		UpdateLapData();
+	}
+	CheckRaceEnd( fTime );
+	bMoveFlames = TRUE;
+}
+#endif
+
+
+//--------------------------------------------------------------------------------------
 // Render the scene 
 //--------------------------------------------------------------------------------------
 
@@ -1635,6 +1791,10 @@ HRESULT hr;
 		// Disable Z buffer and polygon culling, ready for DrawBackdrop()
 		pd3dDevice->SetRenderState( D3DRS_ZENABLE, FALSE );
 		pd3dDevice->SetRenderState( D3DRS_CULLMODE, D3DCULL_NONE );
+
+#ifdef SMOOTH_DRAWING
+		BeginSmoothDrawing(pd3dDevice);
+#endif
 
 		// Draw Backdrop
 		DrawBackdrop(viewpoint1_y, viewpoint1_x_angle, viewpoint1_y_angle, viewpoint1_z_angle);
@@ -1676,7 +1836,13 @@ HRESULT hr;
 				break;
 			}
 
+#ifdef SMOOTH_DRAWING
+		EndSmoothDrawing(pd3dDevice);
+
+		if ((GameMode == GAME_IN_PROGRESS) && !bSmoothPicture)
+#else
 		if (GameMode == GAME_IN_PROGRESS)
+#endif
 		{
 			DrawOtherGraphics();
 
@@ -2094,6 +2260,13 @@ bool process_events()
 					}
 					break;
 
+#ifdef SMOOTH_DRAWING
+				case SDLK_i:
+					bSmoothDrawing = !bSmoothDrawing;
+					smoothLabelEndTime = DXUTGetTime() + 2.0;
+					break;
+#endif
+
 				case SDLK_r:
 #ifdef USE_SDL2
 					if (event.key.repeat) break;	// turn once only while the key is held
@@ -2338,6 +2511,117 @@ void em_main_loop()
 #endif
 
 int GL_MSAA = 0;
+#ifdef SMOOTH_DRAWING
+//--------------------------------------------------------------------------------------
+// Main loop passes for smooth drawing: one picture per screen refresh, with the game
+// ticks run when they are due. Menus and the track preview use the normal loop.
+//--------------------------------------------------------------------------------------
+static bool bSmoothPasses = FALSE;
+static int normalSwapInterval = 0;
+
+static bool SmoothDrawingWanted( void )
+{
+	return bSmoothDrawing && ((GameMode == GAME_IN_PROGRESS) || (GameMode == GAME_OVER));
+}
+
+// Milliseconds between screen refreshes
+static double GetRefreshPeriod( void )
+{
+	SDL_DisplayMode mode;
+	int display = SDL_GetWindowDisplayIndex( window );
+
+	if ((display >= 0) && (SDL_GetCurrentDisplayMode( display, &mode ) == 0) && (mode.refresh_rate > 0))
+		return 1000.0 / mode.refresh_rate;
+	return 1000.0 / 60;
+}
+
+static void EndSmoothPasses( void )
+{
+	if (!bSmoothPasses)
+		return;
+
+	bSmoothPasses = FALSE;
+	bMoveFlames = TRUE;
+	SDL_GL_SetSwapInterval( normalSwapInterval );
+}
+
+static bool SmoothPass( IDirect3DDevice9 *pd3dDevice, Uint32 *nextTick )
+{
+const double tickLength = 1000/50;
+static double period;			// between pictures
+static double pictureTime;		// time of this picture, in ms after *nextTick
+static long pictures;
+Uint32 passStart = SDL_GetTicks();
+double now = static_cast<int32_t>(passStart - *nextTick);
+bool run = true;
+
+	if (!bSmoothPasses)
+	{
+		bSmoothPasses = TRUE;
+		normalSwapInterval = SDL_GL_GetSwapInterval();
+		SDL_GL_SetSwapInterval( 1 );
+		period = GetRefreshPeriod();
+		pictureTime = now;
+		pictures = 0;
+	}
+	else
+	{
+		if (++pictures % 60 == 0)
+			period = GetRefreshPeriod();	// the window may have moved to another screen
+
+		// Pictures are shown at even intervals, but passes don't start at exactly even times.
+		// So move on by one refresh, and correct any drift from the real time gradually.
+		double previousTime = pictureTime;
+		pictureTime += period;
+		double drift = now - pictureTime;
+		if (fabs( drift ) > period)
+			pictureTime = (now > previousTime) ? now : previousTime;
+		else
+			pictureTime += drift * 0.1;
+	}
+
+	if (pictureTime > 100)
+	{
+		// long stall: carry on from now, don't race to catch up
+		*nextTick = passStart;
+		pictureTime = 0;
+	}
+
+	bSmoothPicture = TRUE;
+	while (run && bSmoothPicture && (pictureTime >= 0))
+	{
+		double fTime = *nextTick / 1000.0;
+
+		run = process_events();
+		bSmoothPicture = SmoothDrawingWanted();		// if not, finish with a normal pass
+		OnFrameMove( pd3dDevice, fTime, static_cast<float>(tickLength / 1000), NULL );
+		SmoothTick();
+		if (bSmoothPicture)
+			FinishGameTick( fTime );
+
+		*nextTick += static_cast<Uint32>(tickLength);
+		pictureTime -= tickLength;
+	}
+
+	// pictureTime is now the time before the next tick, as a negative number
+	if (!bPaused)
+		smoothFraction = (smoothTicks + 1 + pictureTime / tickLength) / frameGap;
+
+	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+	OnFrameRender( pd3dDevice, DXUTGetTime(), static_cast<float>(period / 1000), NULL );
+	bSmoothPicture = FALSE;
+	bMoveFlames = FALSE;	// until the next tick
+	SDL_GL_SwapWindow( window );
+
+	// The swap doesn't always wait for the screen, e.g. when the window is hidden
+	double elapsed = SDL_GetTicks() - passStart;
+	if (elapsed < period / 2)
+		SDL_Delay( static_cast<Uint32>(period - elapsed) );
+
+	return run;
+}
+#endif
+
 int main(int argc, const char** argv)
 {
 #ifdef __EMSCRIPTEN__
@@ -2411,6 +2695,13 @@ int main(int argc, const char** argv)
 			nomsaa = 1;
 		else if(!strcmp(argv[i], "--nomsaa"))
 			nomsaa = 1;
+		else if(!strcmp(argv[i], "--smooth")) {
+#ifdef SMOOTH_DRAWING
+			bSmoothDrawing = TRUE;
+#else
+			printf("Smooth drawing needs an SDL2 build, ignoring --smooth\n");
+#endif
+		}
 		else if((!strcmp(argv[i], "-w") || !strcmp(argv[i], "--width")) && i+1 < argc) {
 			customWidth = atoi(argv[++i]);
 			if(customWidth <= 0) {
@@ -2439,6 +2730,7 @@ int main(int argc, const char** argv)
 		printf("\t-f|--fullscreen\t\tUse fullscreen\n");
 		printf("\t-d|--desktop\t\tUse desktop fullscreen\n");
 		printf("\t-n|--nomsaa\t\tDisable MSAA\n");
+		printf("\t--smooth\t\tDraw smoothly between physics steps (SDL2)\n");
 		printf("\t-w|--width <pixels>\tSet window width (e.g., 640, 800, 1280)\n");
 		printf("\t-h|--height <pixels>\tSet window height (e.g., 480, 600, 720)\n");
 		printf("\t-s|--scale <factor>\tSet scale factor (e.g., 1.0, 1.5, 2.0)\n");
@@ -2689,11 +2981,23 @@ int main(int argc, const char** argv)
 	double fLastTime = DXUTGetTime();
 	Uint32 nextTick = SDL_GetTicks();
     while( run ) {
+#ifdef SMOOTH_DRAWING
+		if (SmoothDrawingWanted())
+		{
+			run = SmoothPass( &pd3dDevice, &nextTick );
+			fLastTime = DXUTGetTime();
+			continue;
+		}
+		EndSmoothPasses();
+#endif
 		glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
 		double fTime = DXUTGetTime();
 		run = process_events();
 		OnFrameMove( &pd3dDevice, fTime, fTime - fLastTime, NULL );
+#ifdef SMOOTH_DRAWING
+		SmoothTick();
+#endif
         OnFrameRender( &pd3dDevice, fTime, fTime - fLastTime, NULL );
 #ifdef USE_SDL2
 		SDL_GL_SwapWindow(window);
