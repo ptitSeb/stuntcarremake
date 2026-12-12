@@ -773,6 +773,8 @@ extern long boost_activated;
 extern long new_damage;
 extern long nholes;
 
+bool bMoveFlames = TRUE;	// boost flames move once per game tick, however often the cockpit is drawn
+
 HRESULT CreateCockpitVertexBuffer (IDirect3DDevice9 *pd3dDevice)
 {
 	if (pCockpitVB == NULL)
@@ -875,7 +877,7 @@ void DrawCockpit (IDirect3DDevice9 *pd3dDevice)
 	int engineFrame = eEngine;
 	if(boost_activated) {
 		static int frame = 0;
-		frame = (frame+1)%16;
+		if (bMoveFlames) frame = (frame+1)%16;
 		const int engineframes[8] = {0,0,0,1,2,2,2,1};
 		engineFrame = eEngineFlames0 + engineframes[frame>>1];
 	}

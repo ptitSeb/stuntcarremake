@@ -89,6 +89,7 @@ set(STUNT_SOURCES
     Track.cpp
     wavefunctions.cpp
     XBOXController.cpp
+    render/smooth.cpp
 )
 
 set(STUNT_HEADERS
@@ -102,6 +103,7 @@ set(STUNT_HEADERS
     Track.h
     wavefunctions.h
     XBOXController.h
+    render/smooth.h
     resource.h
     version.h
     stb_image.h
