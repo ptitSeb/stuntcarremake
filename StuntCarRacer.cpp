@@ -42,6 +42,7 @@
 #ifdef __APPLE__
 #include "platform/macos/window.h"
 #endif
+#include "platform/gamepad.h"
 
 #ifdef linux
 #include <unistd.h>
@@ -1005,6 +1006,9 @@ void CALLBACK OnFrameMove( IDirect3DDevice9 *pd3dDevice, double fTime, float fEl
 static D3DXVECTOR3 vUpVec( 0.0f, 1.0f, 0.0f );
 static long frameCount = 0;
 DWORD input = lastInput;	// take copy of user input
+#ifdef USE_SDL2
+	if (!input) input = GamepadInput();	// keys take priority, as in CarControl
+#endif
 D3DXMATRIX matRot, matTemp, matTrans, matView;
 
 #ifndef linux
@@ -2009,6 +2013,9 @@ bool process_events()
 {
     SDL_Event event;
     while( SDL_PollEvent( &event ) ) {
+#ifdef USE_SDL2
+        GamepadEvent( event, GameMode, TrackID, bPaused );
+#endif
         switch( event.type ) {
         case SDL_KEYDOWN:
 #ifdef __APPLE__
@@ -2376,6 +2383,9 @@ int main(int argc, const char** argv)
 	}
 #endif
 	atexit(SDL_Quit);
+#ifdef USE_SDL2
+	GamepadInit();
+#endif
 
 	TTF_Init();
 

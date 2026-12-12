@@ -95,6 +95,15 @@ On Linux / Windows
  4 Arrows for Turning / Accelerate / Brake
  Space for Boost
 
+With a gamepad (Windows, and SDL2 builds)
+Buttons are named Xbox style, with the PlayStation names in brackets.
+ Left stick for turning (or the D-pad, SDL2 builds)
+ Right trigger to accelerate, left trigger or B (Circle) to brake
+ A (Cross) for boost
+ In the menus (SDL2 builds): D-pad to choose a track, A (Cross) to select and
+ start, Start (Options) to pause and resume, Back (Share or Create) for the
+ track menu
+
 On Pandora
  DPad Left/Right for turning
  (X) Accelerate
