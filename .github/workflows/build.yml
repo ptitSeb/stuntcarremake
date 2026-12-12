@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later
 #
-# Builds the game on Linux (SDL 1.2 and SDL 2) and macOS on every push and pull request.
-# Windows and Emscripten are not built here: they need the DirectX SDK and gl4es.
+# Builds the game on Linux (SDL 1.2 and SDL 2), macOS and Windows on every push and pull request.
+# Emscripten is not built here: it needs gl4es.
 
 name: Build
 
@@ -65,3 +65,43 @@ jobs:
 
       - name: Check that it starts
         run: ./build/StuntCarRacer.app/Contents/MacOS/StuntCarRacer --ci-check | grep "Options are"
+
+  windows:
+    name: Windows
+    runs-on: windows-latest
+    env:
+      DXSDK_URL: https://download.microsoft.com/download/A/E/7/AE743F1F-632B-4809-87A9-AA1BB3458E31/DXSDK_Jun10.exe
+    steps:
+      - uses: actions/checkout@v7
+
+      # The game uses D3DX 9 and DxErr from the June 2010 DirectX SDK, which the Windows
+      # runners don't have. Only its headers and libraries are needed, so they are unpacked
+      # from the installer instead of running it, and kept in the cache.
+      - name: Cache the DirectX SDK
+        id: dxsdk
+        uses: actions/cache@v6
+        with:
+          path: DXSDK
+          key: dxsdk-jun10
+
+      - name: Get the DirectX SDK
+        if: steps.dxsdk.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri $env:DXSDK_URL -OutFile DXSDK_Jun10.exe
+          7z x DXSDK_Jun10.exe 'DXSDK/Include' 'DXSDK/Lib/x86' '-o.' -y | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "7-Zip failed ($LASTEXITCODE)" }
+          Remove-Item DXSDK_Jun10.exe
+          if (-not (Test-Path DXSDK/Include/d3dx9.h)) { throw "d3dx9.h not found in the SDK" }
+
+      - uses: microsoft/setup-msbuild@v3
+
+      - name: Build
+        shell: pwsh
+        run: |
+          $env:DXSDK_DIR = "$PWD\DXSDK\"
+          msbuild StuntCarRacer_2022.sln /m /p:Configuration=Release /p:Platform=Win32
+
+      - name: Check the program was built
+        shell: pwsh
+        run: if (-not (Test-Path Release/StuntCarRacer.exe)) { throw "Release/StuntCarRacer.exe is missing" }
