@@ -2,7 +2,23 @@
 
 [![stuntcarremake build status](https://github.com/ptitSeb/stuntcarremake/actions/workflows/build.yml/badge.svg?branch=master)](https://github.com/ptitSeb/stuntcarremake/actions/workflows/build.yml "stuntcarremake build status")
 
-This is a port to Linux & OpenPandora of Stunt Car Racer Remake, a windows remake of the old Stunt Car Racer from the AtariST/Amiga time.
+This is a port to Linux, macOS, OpenPandora and the web of Stunt Car Racer Remake, a Windows remake of the old Stunt Car Racer from the Atari ST/Amiga time.
+
+## What each build can do
+
+Apart from Windows, the builds use SDL for the window, keyboard and gamepads,
+either SDL2 or the older SDL 1.2. The macOS and web builds always use SDL2.
+Linux uses SDL 1.2 unless it is built with `-DSTUNT_SDL2=ON` (see Building).
+This README calls the builds that use SDL2 "SDL2 builds".
+
+| | Windows | macOS | Linux, SDL2 | Linux, SDL 1.2 | Web |
+| --- | --- | --- | --- | --- | --- |
+| Resizable window | Yes | Yes | Yes | No | Yes |
+| Gamepad | Yes | Yes | Yes | No | Yes (untested) |
+| Gamepad D-pad and menus | No | Yes | Yes | No | Yes (untested) |
+| Smooth drawing | No | Yes | Yes | No | No |
+
+The other platforms (Pandora, Pyra, ODROID, CHIP) use SDL 1.2 by default.
 
 ## Building
 
@@ -72,7 +88,7 @@ Some code (the OpenAL part) come from Forsaken/ProjectX port by chino.
 
 ## Dynamic Window Resizing
 
-Both the Windows and Linux/Emscripten builds support arbitrary window sizes:
+The Windows build and the SDL2 builds (see above) support arbitrary window sizes:
 
 - **Resizable window** with automatic aspect ratio preservation (800:480 for widescreen, 4:3 for standard)
 - **Dynamic font scaling** - fonts and UI text scale based on window size
@@ -80,7 +96,9 @@ Both the Windows and Linux/Emscripten builds support arbitrary window sizes:
 - **Intelligent positioning** - UI elements maintain proper positioning at any resolution
 
 **Technical Details:**
-- Windows uses a Win32 `WM_SIZING` handler; Linux/Emscripten use SDL2 window resize events
+- Windows uses a Win32 `WM_SIZING` handler; Linux and the web use SDL2 window resize events;
+  on macOS the system itself keeps the window's shape, also when zooming it from the title bar
+- In full screen on macOS, the picture keeps its shape with black bars at the sides
 - Rendering uses the real DirectX backbuffer or OpenGL drawable dimensions
 - The initial window size follows the Windows build: roughly half the desktop size at 16:10
 - Base resolutions: 800x480 (widescreen) or 640x480 (standard)
@@ -90,34 +108,41 @@ Both the Windows and Linux/Emscripten builds support arbitrary window sizes:
 
 ## Controls
 
-Controls are:
-On Linux / Windows
- 4 Arrows for Turning / Accelerate / Brake
- Space for Boost
- I switches smooth drawing on and off (SDL2 builds, see below)
+On Windows, macOS, Linux and the web:
 
-With a gamepad (Windows, and SDL2 builds)
+- Arrow keys to turn, accelerate and brake
+- Space for boost (Shift too, except on Windows)
+- R turns the car round
+- P pauses, O resumes
+- M goes back to the track menu
+- Esc quits (not on the web)
+- I switches smooth drawing on and off (macOS and Linux SDL2 builds, see below)
+- Cmd+Return switches full screen on and off (macOS)
+
+With a gamepad (Windows, and the SDL2 builds: see "What each build can do").
 Buttons are named Xbox style, with the PlayStation names in brackets.
- Left stick for turning (or the D-pad, SDL2 builds)
- Right trigger to accelerate, left trigger or B (Circle) to brake
- A (Cross) for boost
- In the menus (SDL2 builds): D-pad to choose a track, A (Cross) to select and
- start, Start (Options) to pause and resume, Back (Share or Create) for the
- track menu
 
-On Pandora
- DPad Left/Right for turning
- (X) Accelerate
- (B) Brake
- (R) Boost
+- Left stick for turning (or the D-pad, SDL2 builds)
+- Right trigger to accelerate, left trigger or B (Circle) to brake
+- A (Cross) for boost
+- In the menus (SDL2 builds): D-pad to choose a track, A (Cross) to select and
+  start, Start (Options) to pause and resume, Back (Share or Create) for the
+  track menu
+
+On Pandora:
+
+- D-pad left/right for turning
+- (X) Accelerate
+- (B) Brake
+- (R) Boost
 
 ## Smooth drawing
 
-SDL2 builds can draw at the screen's refresh rate instead of at each physics
-step. Each picture is drawn part way between the last two physics steps, so the
-picture is about one step (roughly 120 ms) behind the game. The physics and the
-50 Hz game tick are not changed. It is off by default: start the game with
-`--smooth`, or press I while playing.
+The macOS and Linux SDL2 builds can draw at the screen's refresh rate instead
+of at each physics step. Each picture is drawn part way between the last two
+physics steps, so the picture is about one step (roughly 120 ms) behind the
+game. The physics and the 50 Hz game tick are not changed. It is off by
+default: start the game with `--smooth`, or press I while playing.
 
 [![Play on Youtube](https://img.youtube.com/vi/qKTFntQtG6E/0.jpg)](https://www.youtube.com/watch?v=qKTFntQtG6E)
 
