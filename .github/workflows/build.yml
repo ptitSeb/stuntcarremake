@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later
 #
 # Builds the game on Linux (SDL 1.2 and SDL 2), macOS and Windows on every push and pull request.
+# When a tag is pushed, the Windows program is added to the GitHub release of that tag.
 # Emscripten is not built here: it needs gl4es.
 
 name: Build
@@ -105,3 +106,36 @@ jobs:
       - name: Check the program was built
         shell: pwsh
         run: if (-not (Test-Path Release/StuntCarRacer.exe)) { throw "Release/StuntCarRacer.exe is missing" }
+
+      - name: Keep the program for the release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-program
+          path: Release/StuntCarRacer.exe
+          retention-days: 1
+
+  # Took over from AppVeyor: the only job that can write to the repository, and it runs
+  # only for tags.
+  release:
+    name: Windows release
+    needs: windows
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-program
+
+      - name: Add StuntCarRacer.exe to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$TAG" StuntCarRacer.exe --clobber -R "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" StuntCarRacer.exe --title "$TAG" --notes "Windows build" -R "$GITHUB_REPOSITORY"
+          fi

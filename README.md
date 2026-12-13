@@ -1,6 +1,6 @@
 # stuntcarremake
 
-[![stuntcarremake Linux and macOS build status](https://github.com/ptitSeb/stuntcarremake/actions/workflows/build.yml/badge.svg?branch=master)](https://github.com/ptitSeb/stuntcarremake/actions/workflows/build.yml "stuntcarremake Linux and macOS build status") [![stuntcarremake Windows build status](https://ci.appveyor.com/api/projects/status/3b9bd69a4vsy0eu6/branch/master?svg=true)](https://ci.appveyor.com/project/ptitSeb/stuntcarremake/branch/master "stuntcarremake Windows Build status")
+[![stuntcarremake build status](https://github.com/ptitSeb/stuntcarremake/actions/workflows/build.yml/badge.svg?branch=master)](https://github.com/ptitSeb/stuntcarremake/actions/workflows/build.yml "stuntcarremake build status")
 
 This is a port to Linux & OpenPandora of Stunt Car Racer Remake, a windows remake of the old Stunt Car Racer from the AtariST/Amiga time.
 
