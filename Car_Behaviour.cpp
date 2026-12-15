@@ -344,6 +344,8 @@ static void CalcCurveMeasurements (long piece,
 								   double *distance_from_centre_out);
 
 static void PositionCarAbovePiece (long piece);
+static long SegmentRise (long piece, long segment);
+static bool PlayerInGap (void);
 static void UpdateEngineRevs (void);
 static void DrawDustClouds (void);
 static void DrawSparks (void);
@@ -506,6 +508,7 @@ extern long TrackID;
 extern TRACK_PIECE Track[MAX_PIECES_PER_TRACK];
 extern long Track_Map[NUM_TRACK_CUBES][NUM_TRACK_CUBES];	// [x][z]
 extern long NumTrackPieces;
+extern long NumTrackSegments;
 extern long PlayersStartPiece;
 extern long StartLinePiece;
 extern long HalfALapPiece;
@@ -557,7 +560,15 @@ void CarBehaviour (DWORD input,
 
 		if (off_track_count > OFF_TRACK_LIMIT)
 			{
-			PositionCarAbovePiece(player_current_piece);
+			long restart_piece = player_current_piece;
+
+			// a car in a gap may be against the far wall, so go back before the gap, not beyond it
+			if (PlayerInGap())
+				{
+				restart_piece--; if (restart_piece < 0) restart_piece = (NumTrackPieces - 1);
+				}
+
+			PositionCarAbovePiece(restart_piece);
 			}
 		else
 			{
@@ -996,7 +1007,8 @@ static void CarMovement (void)
 	else
 		{
 		off_map_status = 0;
-		off_track_count = 0;
+		if (!PlayerInGap())
+			off_track_count = 0;
 		smaller_limit_required = FALSE;
 		}
 
@@ -1004,6 +1016,14 @@ static void CarMovement (void)
 		{
 		off_track_count++;
 		smaller_limit_required = TRUE;
+		}
+	else if (PlayerInGap() &&
+			 ((off_track_count != 0) ||
+			  ((touching_road) && (SegmentRise(player_current_piece, player_current_segment) >= 0))))
+		{
+		// There is no way out of a gap, so count this as off the track too. Start when the car has
+		// landed, not at the wall it jumps from; then it may keep bouncing against the walls.
+		off_track_count++;
 		}
 
 
@@ -3562,6 +3582,68 @@ long AmigaVolumeToDirectX (long amiga_volume)
 
 
 /*	======================================================================================= */
+/*	Function:		PlayerInGap																*/
+/*																							*/
+/*	Description:	TRUE if the player is in the gap of a jump: on the low, flat road		*/
+/*					between two walls, or against one of the walls							*/
+/*	======================================================================================= */
+
+#define	GAP_WALL_HEIGHT	1500	// the steepest road that can be driven rises by 1216 in a segment
+
+// height that the road rises by (or falls, if negative) along a segment
+static long SegmentRise (long piece, long segment)
+	{
+	const COORD_3D *c = &Track[piece].coords[segment*4];
+
+	return (c[4].y - c[0].y);
+	}
+
+static bool PlayerInGap (void)
+	{
+	long direction, piece, segment, rise, n;
+
+	// the segment can be from the previous piece, just after the piece has changed
+	if ((player_current_piece >= NumTrackPieces) ||
+		(player_current_segment >= Track[player_current_piece].numSegments))
+		return FALSE;
+
+	// look back for the wall down into the gap, then forward for the wall up out of it
+	for (direction = -1; direction <= 1; direction += 2)
+		{
+		piece = player_current_piece;
+		segment = player_current_segment;
+
+		for (n = 0; ; n++)
+			{
+			rise = SegmentRise(piece, segment) * direction;
+			if (rise > GAP_WALL_HEIGHT)
+				break;		// found this wall
+
+			// the road between must be flat, except for the other wall if the player is against it
+			if ((rise != 0) && ((n != 0) || (rise > -GAP_WALL_HEIGHT)))
+				return FALSE;
+
+			if (n >= NumTrackSegments)
+				return FALSE;
+
+			segment += direction;
+			if (segment < 0)
+				{
+				piece--; if (piece < 0) piece = (NumTrackPieces - 1);
+				segment = Track[piece].numSegments - 1;
+				}
+			else if (segment >= Track[piece].numSegments)
+				{
+				piece++; if (piece > (NumTrackPieces - 1)) piece = 0;
+				segment = 0;
+				}
+			}
+		}
+
+	return TRUE;
+	}
+
+/*	======================================================================================= */
 /*	Function:		PositionCarAbovePiece													*/
 /*																							*/
 /*	Description:	Position car above middle of piece, facing correct direction			*/
@@ -3580,12 +3662,55 @@ set.players.restart.position
 
 extern unsigned char sections_car_can_be_put_on[];
 
+// Pieces where the car can't be put back, because it couldn't get over the next jump from there:
+// those on the way up to a jump and those in its gap. The car goes back to the restart piece instead.
+// (Amiga StuntCarRacer also rejected Track specific pieces, DAT.1c8e8, but that data isn't available.
+// These were found by starting from every piece of every track, standard and super league.)
+typedef struct
+	{
+	long	track;
+	long	first, last;	// pieces to reject
+	long	restart;		// piece to use instead
+	} RESTART_PIECES;
+
+static const RESTART_PIECES restart_pieces[] =
+	{
+	{LITTLE_RAMP,		0,	0,	43},
+	{LITTLE_RAMP,		31,	34,	30},
+	{STEPPING_STONES,	3,	4,	2},
+	{STEPPING_STONES,	13,	22,	10},
+	{STEPPING_STONES,	46,	46,	45},
+	{HUMP_BACK,			37,	37,	34},
+	{BIG_RAMP,			10,	17,	9},
+	{BIG_RAMP,			20,	22,	18},
+	{BIG_RAMP,			25,	35,	24},
+	{SKI_JUMP,			3,	3,	2},
+	{SKI_JUMP,			31,	31,	30},
+	{DRAW_BRIDGE,		0,	4,	77},
+	{DRAW_BRIDGE,		12,	13,	11},
+	{DRAW_BRIDGE,		37,	38,	36},
+	{DRAW_BRIDGE,		50,	53,	49},
+	{HIGH_JUMP,			35,	45,	34},
+	};
+
 
 static void PositionCarAbovePiece (long piece)
 {
 	long piece_x, piece_z, height;
 
 	//******** Find section to lower car onto ********
+
+	// reject Track specific pieces
+	for (size_t i = 0; i < sizeof(restart_pieces) / sizeof(restart_pieces[0]); i++)
+	{
+		if ((TrackID == restart_pieces[i].track) &&
+			(piece >= restart_pieces[i].first) && (piece <= restart_pieces[i].last))
+		{
+			piece = restart_pieces[i].restart;
+			break;
+		}
+	}
+
 	for (;;)
 	{
 		long t = GetPieceAngleAndTemplate(piece);
@@ -3598,8 +3723,6 @@ static void PositionCarAbovePiece (long piece)
 		else
 			break;
 	}
-
-	// Should also reject Track specific pieces (DAT.1c8e8)
 
 
 	// calculate x/z position of piece's front left corner, within world
