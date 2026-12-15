@@ -344,6 +344,8 @@ static void CalcCurveMeasurements (long piece,
 								   double *distance_from_centre_out);
 
 static void PositionCarAbovePiece (long piece);
+static void ResetJumpFailures (void);
+static long ChooseRestartPiece (long piece);
 static long SegmentRise (long piece, long segment);
 static bool PlayerInGap (void);
 static void UpdateEngineRevs (void);
@@ -512,6 +514,7 @@ extern long NumTrackSegments;
 extern long PlayersStartPiece;
 extern long StartLinePiece;
 extern long HalfALapPiece;
+extern bool bSuperLeague;
 
 
 long INITIALISE_PLAYER = TRUE;
@@ -555,6 +558,7 @@ void CarBehaviour (DWORD input,
 			{
 			// reset all animated objects
 			ResetDrawBridge();
+			ResetJumpFailures();
 			ReplayFinished = FALSE;
 			}
 
@@ -568,7 +572,7 @@ void CarBehaviour (DWORD input,
 				restart_piece--; if (restart_piece < 0) restart_piece = (NumTrackPieces - 1);
 				}
 
-			PositionCarAbovePiece(restart_piece);
+			PositionCarAbovePiece(ChooseRestartPiece(restart_piece));
 			}
 		else
 			{
@@ -3665,33 +3669,83 @@ extern unsigned char sections_car_can_be_put_on[];
 // Pieces where the car can't be put back, because it couldn't get over the next jump from there:
 // those on the way up to a jump and those in its gap. The car goes back to the restart piece instead.
 // (Amiga StuntCarRacer also rejected Track specific pieces, DAT.1c8e8, but that data isn't available.
-// These were found by starting from every piece of every track, standard and super league.)
+// These were found by starting from every piece near every jump, standard and super league.)
+//
+// Some jumps can rarely be made from a standing start, and none are certain without boost, so a car
+// that fails at the same jump twice is put down beyond it. Otherwise it could be there for ever.
 typedef struct
 	{
 	long	track;
-	long	first, last;	// pieces to reject
+	long	league;			// STANDARD, SUPER or BOTH
+	long	first, last;	// pieces to reject (first is greater than last if they cross piece 0)
 	long	restart;		// piece to use instead
+	long	beyond;			// piece to use after failing twice
 	} RESTART_PIECES;
+
+enum {STANDARD, SUPER, BOTH};
 
 static const RESTART_PIECES restart_pieces[] =
 	{
-	{LITTLE_RAMP,		0,	0,	43},
-	{LITTLE_RAMP,		31,	34,	30},
-	{STEPPING_STONES,	3,	4,	2},
-	{STEPPING_STONES,	13,	22,	10},
-	{STEPPING_STONES,	46,	46,	45},
-	{HUMP_BACK,			37,	37,	34},
-	{BIG_RAMP,			10,	17,	9},
-	{BIG_RAMP,			20,	22,	18},
-	{BIG_RAMP,			25,	35,	24},
-	{SKI_JUMP,			3,	3,	2},
-	{SKI_JUMP,			31,	31,	30},
-	{DRAW_BRIDGE,		0,	4,	77},
-	{DRAW_BRIDGE,		12,	13,	11},
-	{DRAW_BRIDGE,		37,	38,	36},
-	{DRAW_BRIDGE,		50,	53,	49},
-	{HIGH_JUMP,			35,	45,	34},
+	{LITTLE_RAMP,		BOTH,		43,	0,	39,	3},
+	{LITTLE_RAMP,		BOTH,		31,	34,	28,	36},
+	{STEPPING_STONES,	BOTH,		1,	4,	0,	7},
+	{STEPPING_STONES,	BOTH,		10,	22,	8,	24},
+	{STEPPING_STONES,	BOTH,		45,	46,	44,	49},
+	{HUMP_BACK,			BOTH,		37,	37,	34,	40},
+	{BIG_RAMP,			BOTH,		11,	17,	10,	18},
+	{BIG_RAMP,			STANDARD,	18,	22,	10,	24},
+	{BIG_RAMP,			SUPER,		19,	22,	18,	24},
+	{BIG_RAMP,			BOTH,		25,	35,	24,	38},
+	{SKI_JUMP,			BOTH,		3,	3,	2,	6},
+	{SKI_JUMP,			BOTH,		31,	31,	30,	34},
+	{DRAW_BRIDGE,		BOTH,		0,	4,	77,	6},
+	{DRAW_BRIDGE,		BOTH,		9,	13,	8,	16},
+	{DRAW_BRIDGE,		BOTH,		37,	38,	36,	41},
+	{DRAW_BRIDGE,		BOTH,		50,	53,	49,	57},
+	{HIGH_JUMP,			BOTH,		35,	45,	34,	47},
 	};
+
+#define	NUM_RESTART_PIECES	(sizeof(restart_pieces) / sizeof(restart_pieces[0]))
+
+static long jump_failures[NUM_RESTART_PIECES];
+
+static bool carOnFirstHalfOfLap[NUM_CARS] = {false, false};	// see UpdateLapData
+
+static void ResetJumpFailures (void)
+	{
+	for (size_t i = 0; i < NUM_RESTART_PIECES; i++)
+		jump_failures[i] = 0;
+	}
+
+static long ChooseRestartPiece (long piece)
+	{
+	for (size_t i = 0; i < NUM_RESTART_PIECES; i++)
+		{
+		const RESTART_PIECES *r = &restart_pieces[i];
+
+		if ((TrackID != r->track) ||
+			((r->league != BOTH) && (r->league != (bSuperLeague ? SUPER : STANDARD))))
+			continue;
+
+		if ((r->first <= r->last) ? ((piece < r->first) || (piece > r->last))
+								  : ((piece < r->first) && (piece > r->last)))
+			continue;
+
+		if (++jump_failures[i] < 2)
+			return r->restart;
+
+		// the lap won't count unless the car has been to the half way piece, so don't miss that out
+		jump_failures[i] = 0;
+		for (piece = r->first; piece != r->beyond; piece = (piece + 1) % NumTrackPieces)
+			{
+			if (piece == HalfALapPiece)
+				carOnFirstHalfOfLap[PLAYER] = false;
+			}
+		return r->beyond;
+		}
+
+	return piece;
+	}
 
 
 static void PositionCarAbovePiece (long piece)
@@ -3699,18 +3753,6 @@ static void PositionCarAbovePiece (long piece)
 	long piece_x, piece_z, height;
 
 	//******** Find section to lower car onto ********
-
-	// reject Track specific pieces
-	for (size_t i = 0; i < sizeof(restart_pieces) / sizeof(restart_pieces[0]); i++)
-	{
-		if ((TrackID == restart_pieces[i].track) &&
-			(piece >= restart_pieces[i].first) && (piece <= restart_pieces[i].last))
-		{
-			piece = restart_pieces[i].restart;
-			break;
-		}
-	}
-
 	for (;;)
 	{
 		long t = GetPieceAngleAndTemplate(piece);
@@ -4278,7 +4320,6 @@ extern long opponents_current_piece;	// use as opponents_road_section
 
 bool raceFinished, raceWon;
 long lapNumber[NUM_CARS];
-static bool carOnFirstHalfOfLap[NUM_CARS] = {false, false};
 
 void ResetLapData (long car)
 {
