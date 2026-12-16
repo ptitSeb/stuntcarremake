@@ -129,6 +129,7 @@ long front_left_damage = 0,
 long damaged = 0;
 long new_damage = 0;
 long nholes = 0;
+bool raceFinished, raceWon;
 
 long car_collision_x_acceleration,
 	 car_collision_y_acceleration,
@@ -201,6 +202,11 @@ static long smaller_limit_required = FALSE;
 
 
 static long wreck_wheel_height_reduction = 0;		// 0x200 if wrecked
+
+// Whether the damage can wreck the car and lose the race, as in Amiga StuntCarRacer (--wreck).
+// The damage then stays when the car is put back on the track.
+bool bWreckEndsRace = false;
+bool carWrecked = false;
 
 	// set the on_chains flag to FALSE for now (won't implement chains at first)
 static long on_chains = FALSE;
@@ -370,6 +376,8 @@ static bool OpenAmigaRecording( void );
 /*	Description:	Reset all car behaviour variables to their initial state				*/
 /*	======================================================================================= */
 
+extern bool bNewGame;
+
 void ResetPlayer (void)
 	{
 	// resets almost everything at the moment, just to make sure
@@ -421,8 +429,6 @@ void ResetPlayer (void)
 
 	smaller_limit_required = FALSE;
 
-	wreck_wheel_height_reduction = 0;		// 0x200 if wrecked
-
 	drop_start_done = TRUE;
 	touching_road = FALSE;
 
@@ -456,13 +462,19 @@ void ResetPlayer (void)
 	old_front_right_difference = 0;
 	old_rear_difference = 0;
 
-	front_left_damage = 0;
-	front_right_damage = 0;
-	rear_damage = 0;
+	if (bNewGame || !bWreckEndsRace)
+		{
+		wreck_wheel_height_reduction = 0;		// 0x200 if wrecked
+		carWrecked = false;
 
-	new_damage = 0;
-	smashed_countdown = 0;
-	nholes = 0;
+		front_left_damage = 0;
+		front_right_damage = 0;
+		rear_damage = 0;
+
+		new_damage = 0;
+		smashed_countdown = 0;
+		nholes = 0;
+		}
 
 	// calculated
 	car_collision_x_acceleration = 0;
@@ -546,6 +558,8 @@ void CarBehaviour (DWORD input,
 			}
 		}
 
+
+	if (carWrecked) off_track_count = 0;	// it stays where it is
 
 	// reset player and control action replay as required
 	if ((off_track_count > OFF_TRACK_LIMIT) ||
@@ -4251,6 +4265,43 @@ on_an_edge:
 }
 
 /*	======================================================================================= */
+/*	Function:		UpdateCrack																*/
+/*																							*/
+/*	Description:	Make the crack in the roll cage as long as the damage (Amiga			*/
+/*					StuntCarRacer's damage.line). It crosses a hole at once, which adds		*/
+/*					to the damage. When it reaches the end the car is wrecked				*/
+/*	======================================================================================= */
+
+#define	CRACK_THAT_WRECKS_CAR	(240)
+
+static void UpdateCrack (long crack)
+{
+	while (crack < new_damage)
+	{
+		++crack;
+		if (crack >= CRACK_THAT_WRECKS_CAR)
+		{
+			// The engine stops driving the car, and it scrapes along the road
+			if (!raceFinished)
+			{
+				carWrecked = true;
+				wreck_wheel_height_reduction = 0x200;
+			}
+			return;
+		}
+
+		// The holes begin 8 along and are 24 apart, and the last place has the first hole.
+		// The graphic is 12 wide, and has a hole 10 wide in it
+		long place = (crack - 8) / 24, offset = (crack - 8) % 24;
+		if ((crack > 8) && (offset >= 1) && (offset <= 10) && (place >= MAX_HOLES - nholes))
+		{
+			++new_damage;
+			front_left_damage = front_right_damage = rear_damage = new_damage;
+		}
+	}
+}
+
+/*	======================================================================================= */
 /*	Function:		UpdateDamage															*/
 /*																							*/
 /*	Description:				*/
@@ -4260,9 +4311,11 @@ void UpdateDamage (void)
 {
 	if (damaged)
 	{
+		long crack = new_damage;
 		long d = (front_left_damage + front_right_damage) / 2;	// average front damage
 		new_damage = (d + rear_damage) / 2;					// total average damage
 		// value new_damage must be used to draw damage line
+		if (bWreckEndsRace) UpdateCrack(crack);
 	}
 
 	if (smashed_countdown)
@@ -4284,7 +4337,7 @@ void UpdateDamage (void)
 
 	if (damage_value < 0x1400) goto PlayCreakSound;
 
-	// if (damage.hole.position == 0) goto PlayCreakSound;
+	if (nholes >= MAX_HOLES) goto PlayCreakSound;
 	//--damage.hole.position
 	// copy 'damage hole smashed' graphic to damage.hole.position
 	nholes++;
@@ -4318,7 +4371,6 @@ PlayCreakSound:
 
 extern long opponents_current_piece;	// use as opponents_road_section
 
-bool raceFinished, raceWon;
 long lapNumber[NUM_CARS];
 
 void ResetLapData (long car)
@@ -4350,6 +4402,12 @@ void UpdateLapData (void)
 
 //	VALUE2 = lapNumber[OPPONENT];
 //	VALUE3 = carOnFirstHalfOfLap[PLAYER] ? 1 : 0;
+
+	if (carWrecked && !raceFinished)
+	{
+		raceFinished = true;
+		raceWon = false;
+	}
 
 	for (car = OPPONENT; car < NUM_CARS; car++)
 	{

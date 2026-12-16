@@ -119,6 +119,11 @@ On Windows, macOS, Linux and the web:
 - I switches smooth drawing on and off (macOS and Linux SDL2 builds, see below)
 - Cmd+Return switches full screen on and off (macOS)
 
+Damage shows as a crack and holes along the top of the cockpit. With `--wreck`
+(not on Windows or the web) it counts, as on the Amiga: it lasts for the whole
+race, also when the car is put back on the track, and if the crack reaches the
+other side the car is wrecked and the race is lost.
+
 With a gamepad (Windows, and the SDL2 builds: see "What each build can do").
 Buttons are named Xbox style, with the PlayStation names in brackets.
 
