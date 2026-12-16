@@ -104,6 +104,7 @@ extern bool bTestKey;
 #define	OFF_ROAD_HEIGHT	0x1000
 
 #define	OFF_TRACK_LIMIT	64		// count after which player is put back on track
+#define	CRANE_OFF_TRACK_LIMIT	16	// the same with the crane, as Amiga StuntCarRacer
 
 #define	WRECKED			(wreck_wheel_height_reduction != 0)
 #define	NOT_WRECKED		(wreck_wheel_height_reduction == 0)
@@ -208,8 +209,19 @@ static long wreck_wheel_height_reduction = 0;		// 0x200 if wrecked
 bool bWreckEndsRace = false;
 bool carWrecked = false;
 
-	// set the on_chains flag to FALSE for now (won't implement chains at first)
+	// TRUE while the car hangs from the crane
 static long on_chains = FALSE;
+
+// Whether a crane puts the car on the track, as in Amiga StuntCarRacer (--crane). At the start of a
+// race it lifts the car from the ground and lets it go by itself. After that the opponent doesn't
+// wait, and the crane lets the car go when the player presses boost.
+bool bCrane = false;
+static long chains_countdown = 0;		// 240 to 228: lifting, swinging over the road. Below: ready to drop
+static bool swing_from_left = false;	// the side of the road it lifts the car on: where the car came off
+static long swing_magnitude = 0;		// how far out the car swings to
+static long required_raise_height = 0;	// the road's, in the same units as player_y >> 11
+static bool boost_pressed = false;
+static long chains_y = 96, chains_y_speed = 8;	// where the chains are in the Amiga's picture: 96 is out of it
 
 static long player_distance_off_road;	// used to determine the value below
 static long off_map_status = 0;	// not set exactly like Amiga StuntCarRacer
@@ -317,6 +329,7 @@ static void CalculateCarCollisionAcceleration (long average_amount_below_road);
 static void CalculateInclinationSinCos (long inclination_in,
 										long *inclination_sin_out,
 										long *inclination_cos_out);
+static void HangCarFromCrane (long height);
 static void LiftCarOntoTrack (void);
 
 static void CalculateTotalAcceleration (void);
@@ -432,8 +445,9 @@ void ResetPlayer (void)
 	drop_start_done = TRUE;
 	touching_road = FALSE;
 
-	// set the on_chains flag to FALSE for now (won't implement chains at first)
 	on_chains = FALSE;
+	chains_countdown = 0;
+	chains_y = 96;
 
 	// calculated
 	player_distance_off_road = 0;
@@ -562,11 +576,16 @@ void CarBehaviour (DWORD input,
 	if (carWrecked) off_track_count = 0;	// it stays where it is
 
 	// reset player and control action replay as required
-	if ((off_track_count > OFF_TRACK_LIMIT) ||
+	const long off_track_limit = bCrane ? CRANE_OFF_TRACK_LIMIT : OFF_TRACK_LIMIT;
+	if ((off_track_count > off_track_limit) ||
 	    (bNewGame) ||
 		(ReplayRequested))
 		{
+		const bool race_start = (bNewGame || ReplayRequested);
 		ResetPlayer();
+		if (race_start)
+			swing_from_left = false;
+		drop_start_done = (bCrane && !race_start);	// for PositionCarAbovePiece
 
 		if (bNewGame || ReplayRequested)
 			{
@@ -576,7 +595,7 @@ void CarBehaviour (DWORD input,
 			ReplayFinished = FALSE;
 			}
 
-		if (off_track_count > OFF_TRACK_LIMIT)
+		if (off_track_count > off_track_limit)
 			{
 			long restart_piece = player_current_piece;
 
@@ -592,7 +611,6 @@ void CarBehaviour (DWORD input,
 			{
 			PositionCarAbovePiece(PlayersStartPiece);
 			}
-		drop_start_done = FALSE;
 
 		if (bNewGame)
 			{
@@ -648,7 +666,7 @@ void CarBehaviour (DWORD input,
 	CarMovement();
 	UpdateEngineRevs();
 
-	if (touching_road) drop_start_done = TRUE;	// Amiga StuntCarRacer does this differently
+	if ((touching_road) && (! bCrane)) drop_start_done = TRUE;	// Amiga StuntCarRacer does this differently
 
 
 	// output player values for use by functions that draw the world
@@ -876,6 +894,8 @@ static void CarControl (DWORD input)
 	else
 		boost_flag = TRUE;
 
+	boost_pressed = boost;
+
 	if ((player_z_speed < 120*256) && (! on_chains) && (NOT_WRECKED))
 		{
 		if (accelerate)
@@ -1020,6 +1040,8 @@ static void CarMovement (void)
 	// 23/08/1998 - extra bit to set flags
 	if (player_distance_off_road >= (256-ROAD_WIDTH/2))
 		{
+		if ((off_map_status == 0) && (! on_chains))
+			swing_from_left = (players_road_x_position < ROAD_WIDTH/2);
 		off_map_status = 0x80;
 		}
 	else
@@ -1030,7 +1052,7 @@ static void CarMovement (void)
 		smaller_limit_required = FALSE;
 		}
 
-	if ((off_map_status != 0) && (touching_road) && (player_y < 0x1000000))
+	if ((off_map_status != 0) && (touching_road) && (! on_chains) && (player_y < 0x1000000))
 		{
 		off_track_count++;
 		smaller_limit_required = TRUE;
@@ -2483,9 +2505,122 @@ static void CalculateInclinationSinCos (long inclination_in,
 	}
 
 
+// Beside the road, with the chains on. height is the road's
+static void HangCarFromCrane (long height)
+	{
+	on_chains = TRUE;
+	required_raise_height = height >> 3;
+	if (drop_start_done)
+		{
+		player_y = (height + 0x1800) * 256;
+		chains_countdown = 230;
+		}
+	else
+		{
+		player_y = OFF_ROAD_HEIGHT * 256;	// on the ground
+		chains_countdown = 240;
+		}
+
+	chains_y = 176;
+	chains_y_speed = 8;
+	CalculatePlayersRoadPosition();
+	}
+
+
+// The chains pull the car to a height above the road. Returns true once it's about there, or above
+static bool RaiseCarOffGround (long height)
+	{
+	long difference = (player_y >> 11) - required_raise_height - (height * 256);
+	long pull = (difference >> 3) - 256;
+
+	if (pull < -512) pull = -512;
+	car_collision_y_acceleration -= pull;
+
+	return (difference >= -512);
+	}
+
+
+// Returns true when the car has swung in over the road, where it is let go
+static bool SwingCar (long change)
+	{
+	const long limit = swing_from_left ? -16 : 16;
+	const long x_offset_from_road_centre = players_road_x_position - ROAD_WIDTH/2;
+
+	if (swing_from_left) change = -change;
+
+	if ((swing_magnitude >> 8) != limit)
+		swing_magnitude += change * REDUCTION;
+
+	// the car's weight swings it to where this angle is zero
+	player_z_angle = (swing_magnitude - (x_offset_from_road_centre * 32)) & (MAX_ANGLE - 1);
+	overall_difference_below_road = 0;
+
+	return ((swing_magnitude >> 8) == limit);
+	}
+
+
 static void LiftCarOntoTrack (void)
 	{
-	return;
+	if (chains_countdown == 0)
+		{
+		// the empty chains go up out of the picture
+		if (chains_y > 96)
+			{
+			chains_y -= chains_y_speed;
+			chains_y_speed += 8;
+			}
+		return;
+		}
+
+	if (chains_countdown >= 230)
+		{
+		swing_magnitude = swing_from_left ? (-44 * 256) : (44 * 256);
+		--chains_countdown;
+		}
+	else if (chains_countdown == 229)
+		{
+		SwingCar(0);
+		if (RaiseCarOffGround(3))
+			--chains_countdown;
+		}
+	else if (chains_countdown == 228)
+		{
+		RaiseCarOffGround(4);
+		if (SwingCar(-1))
+			chains_countdown = 160 + (rand() & 0x1f);
+		}
+	else
+		{
+		// just above the road
+		SwingCar(0);
+		RaiseCarOffGround(2);
+		if (chains_countdown > 1)
+			--chains_countdown;
+
+		if (drop_start_done ? boost_pressed : (chains_countdown < 128))
+			{
+			chains_countdown = 0;
+			on_chains = FALSE;
+			off_map_status = 0;
+			drop_start_done = TRUE;
+			}
+		}
+	}
+
+
+// For drawing: how far down the Amiga's 320x200 picture the chains reach, 0 if there are none
+long CraneChainsBottom (void)
+	{
+	return (chains_y > 96) ? (chains_y - 32) : 0;
+	}
+
+
+// For the text: 0 nothing, 1 the crane is about to let go at the start, 2 when boost is pressed
+long CranePrompt (void)
+	{
+	if ((chains_countdown == 0) || (chains_countdown >= 228))
+		return 0;
+	return drop_start_done ? 2 : 1;
 	}
 
 
@@ -3800,8 +3935,7 @@ static void PositionCarAbovePiece (long piece)
 	// convert the result to PC StuntCarRacer magnitude
 	height = ((height / PC_FACTOR) >> (LOG_PRECISION-3));
 
-	height = (height + 0xc00) * 256;
-	player_y = height;
+	player_y = (height + 0xc00) * 256;
 #if defined(DEBUG) || defined(_DEBUG)
 	fprintf(out, "PositionCarAbovePiece player_y 0x%x\n", player_y);
 #endif
@@ -3833,11 +3967,20 @@ static void PositionCarAbovePiece (long piece)
 	 * Shift player in x direction by 160.
 	 *
 	 * This is actually x = 160, z = 0 being rotated about the y axis and then added to the player x and z.
+	 *
+	 * With the crane it's as far as in Amiga StuntCarRacer, beside the road, and can be on the left.
 	 */
+	long shift = 160;
+	if (bCrane)
+		shift = swing_from_left ? -640 : 640;
+
 	short sin_y, cos_y;
 	GetSinCos(player_y_angle, &sin_y, &cos_y);
-	player_x += (160 * static_cast<long>(cos_y));
-	player_z -= (160 * static_cast<long>(sin_y));
+	player_x += (shift * static_cast<long>(cos_y));
+	player_z -= (shift * static_cast<long>(sin_y));
+
+	if (bCrane)
+		HangCarFromCrane(height);
 }
 
 

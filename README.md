@@ -124,6 +124,11 @@ Damage shows as a crack and holes along the top of the cockpit. With `--wreck`
 race, also when the car is put back on the track, and if the crack reaches the
 other side the car is wrecked and the race is lost.
 
+With `--crane` (not on Windows or the web) a crane puts the car on the track, as on
+the Amiga: it lifts the car from beside the track and swings it over the road. At the
+start of a race it drops the car by itself, and the opponent waits for that. When the
+car has come off the track, press boost to drop it.
+
 With a gamepad (Windows, and the SDL2 builds: see "What each build can do").
 Buttons are named Xbox style, with the PlayStation names in brackets.
 

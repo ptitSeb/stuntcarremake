@@ -129,6 +129,7 @@ extern long boostReserve, boostUnit, StandardBoost, SuperBoost;
 extern long INITIALISE_PLAYER;
 extern bool raceFinished, raceWon;
 extern bool bWreckEndsRace, carWrecked;
+extern bool bCrane;
 extern long lapNumber[];
 
 // League / Super League variable
@@ -1486,7 +1487,8 @@ void RenderText( double fTime )
 
 			txtHelper.End();
 
-			if (raceFinished)
+			const long cranePrompt = raceFinished ? 0 : CranePrompt();
+			if (raceFinished || cranePrompt)
 			{
 #ifdef linux
 				static CDXUTTextHelper *pTextHelperLarge = NULL;
@@ -1513,7 +1515,13 @@ void RenderText( double fTime )
 					CheckRaceEnd( currentTime );
 				diffTime = currentTime - gameEndTime;
 
-				if (GameMode == GAME_OVER)
+				if (cranePrompt)
+				{
+					txtHelperLarge.SetInsertionPos( static_cast<int>((236+(wideScreen?80:0)) * textScale), static_cast<int>(pd3dsdBackBuffer->Height-25*12*textScale) );
+					txtHelperLarge.SetForegroundColor( D3DXCOLOR( 1.0f, 1.0f, 1.0f, 1.0f ) );
+					txtHelperLarge.DrawTextLine( (cranePrompt == 1) ? L"DROP START" : L"PRESS BOOST" );
+				}
+				else if (GameMode == GAME_OVER)
 				{
 #ifdef 	linux
 					txtHelperLarge.SetInsertionPos( static_cast<int>((250+(wideScreen?80:0)) * textScale), static_cast<int>(pd3dsdBackBuffer->Height-25*13*textScale) );
@@ -2689,6 +2697,8 @@ int main(int argc, const char** argv)
 	for (int i=1; i<argc; i++) {
 		if(!strcmp(argv[i], "--wreck"))
 			bWreckEndsRace = true;
+		else if(!strcmp(argv[i], "--crane"))
+			bCrane = true;
 		else if(!strcmp(argv[i], "-f"))
 			fullscreen = 1;
 		else if(!strcmp(argv[i], "--fullscreen"))
@@ -2738,6 +2748,7 @@ int main(int argc, const char** argv)
 		printf("\t-n|--nomsaa\t\tDisable MSAA\n");
 		printf("\t--smooth\t\tDraw smoothly between physics steps (SDL2)\n");
 		printf("\t--wreck\t\t\tToo much damage wrecks the car and loses the race\n");
+		printf("\t--crane\t\t\tA crane puts the car on the track\n");
 		printf("\t-w|--width <pixels>\tSet window width (e.g., 640, 800, 1280)\n");
 		printf("\t-h|--height <pixels>\tSet window height (e.g., 480, 600, 720)\n");
 		printf("\t-s|--scale <factor>\tSet scale factor (e.g., 1.0, 1.5, 2.0)\n");

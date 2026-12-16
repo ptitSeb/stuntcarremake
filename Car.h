@@ -57,6 +57,10 @@
 #define COCKPIT_WRIGHT_X_OFFSET     82.0f   // Widescreen right panel offset from edge
 #define COCKPIT_WRIGHT_Y_OFFSET     98.0f   // Widescreen right panel Y offset
 #define COCKPIT_WLEFT_Y_OFFSET      99.0f   // Widescreen left panel Y offset
+#define COCKPIT_CHAIN_LEFT_OFFSET   64.0f   // Left chain X offset
+#define COCKPIT_CHAIN_RIGHT_OFFSET  240.0f  // Right chain X offset
+#define COCKPIT_CHAIN_WIDTH         16.0f   // Width of chain graphic
+#define COCKPIT_CHAIN_HEIGHT        128.0f  // Height of chain graphic
 
 /*	===================== */
 /*	Structure definitions */
