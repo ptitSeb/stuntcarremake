@@ -40,6 +40,8 @@
 
 #define	AMIGA_PAL_HZ	(3546895)
 
+#define	MAX_HOLES	(10)		// in the roll cage, from hard knocks
+
 #define	REDUCTION	238		// (238/256)
 #define	INCREASE	276		// (276/256)
 

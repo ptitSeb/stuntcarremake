@@ -25,6 +25,7 @@
 #include "dxstdafx.h"
 
 #include "Car.h"
+#include "Car_Behaviour.h"
 #include "StuntCarRacer.h"
 #include "3D_Engine.h"
 #include "Atlas.h"
@@ -898,7 +899,8 @@ void DrawCockpit (IDirect3DDevice9 *pd3dDevice)
 		AddQuad(pVertices, damX1, damY1, damX2, damY2, 0.91f, (bSuperLeague)?eCracking2:eCracking, 0, dam/COCKPIT_TOP_WIDTH);
 	}
 	for (int i=0; i<nholes; i++) {
-		float holeX1 = (Wide+COCKPIT_HOLE_X_OFFSET+COCKPIT_HOLE_SPACING*i)*2*scaleX, holeX2 = holeX1 + COCKPIT_HOLE_WIDTH*2.0f*scaleX;
+		// the first is at the right, the far end for the crack
+		float holeX1 = (Wide+COCKPIT_HOLE_X_OFFSET+COCKPIT_HOLE_SPACING*(MAX_HOLES-1-i))*2*scaleX, holeX2 = holeX1 + COCKPIT_HOLE_WIDTH*2.0f*scaleX;
 		float holeY1 = 0.0f, holeY2 = 0.0f+COCKPIT_DAMAGE_HEIGHT*2.4f*scaleY;
 		AddQuad(pVertices, holeX1, holeY1, holeX2, holeY2, 0.95f, (bSuperLeague)?eHole2:eHole, 0,1);
 	}
