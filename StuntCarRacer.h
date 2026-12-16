@@ -67,6 +67,18 @@ struct UTVERTEX
 /*	============================== */
 /*	External function declarations */
 /*	============================== */
+// What the menus can do. The letter and number keys do the same things
+extern bool SelectTrack (long track_number);
+extern void SwitchLeague (void);
+extern void ShowTrackMenu (void);
+extern void ShowTrackPreview (void);
+extern void StartRace (void);
+extern void RestartRace (void);
+extern void PauseRace (void);
+extern void ContinueRace (void);
+extern void TurnCarRound (void);
+extern void QuitGame (void);
+
 extern void GetScreenDimensions( long *screen_width,
 								 long *screen_height );
 
