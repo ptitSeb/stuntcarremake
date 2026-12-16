@@ -835,6 +835,17 @@ static void AddQuad(TRANSFORMEDTEXVERTEX *pVertices, float x1, float y1, float x
 	cockpit_vtx += 3;
 }
 
+// One of the crane's chains. It goes up behind the top of the cockpit, so when it's partly out of
+// the picture only its lower end is drawn.
+static void AddChain(TRANSFORMEDTEXVERTEX *pVertices, float x, float bottom, float scaleX, float scaleY) {
+	const float height = bottom - COCKPIT_TOP_HEIGHT;
+	const float v = atlas_ty2[eChain] - (atlas_ty2[eChain]-atlas_ty1[eChain])*height/COCKPIT_CHAIN_HEIGHT;
+	const int first = cockpit_vtx;
+	AddQuad(pVertices, x*2.0f*scaleX, COCKPIT_TOP_HEIGHT*2.4f*scaleY, (x+COCKPIT_CHAIN_WIDTH)*2.0f*scaleX, bottom*2.4f*scaleY, 0.8f, eChain, 0,1);
+	for (int i=first; i<cockpit_vtx; i++)
+		if (pVertices[i].v == atlas_ty1[eChain]) pVertices[i].v = v;
+}
+
 #ifdef linux
 extern int GL_MSAA;
 #endif
@@ -874,6 +885,12 @@ void DrawCockpit (IDirect3DDevice9 *pd3dDevice)
 	Y1-=old_rightwheel*scaleY;
 	Y2-=old_rightwheel*scaleY;
 	AddQuad(pVertices, X1, Y1, X2, Y2, 0.8f, eWheel0+(rightwheel_angle>>16)%6, 1,1);
+
+	long chainsBottom = CraneChainsBottom();
+	if (chainsBottom > 0) {
+		AddChain(pVertices, Wide+COCKPIT_CHAIN_LEFT_OFFSET, static_cast<float>(chainsBottom), scaleX, scaleY);
+		AddChain(pVertices, Wide+COCKPIT_CHAIN_RIGHT_OFFSET, static_cast<float>(chainsBottom), scaleX, scaleY);
+	}
 
 	int engineFrame = eEngine;
 	if(boost_activated) {

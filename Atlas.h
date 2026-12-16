@@ -55,6 +55,7 @@ enum eAtlas {
     eRoadYellowLight2,
     eRoadRedDark2,
     eRoadRedLight2,
+    eChain,
     eLAST
 };
 
