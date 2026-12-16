@@ -17,6 +17,8 @@ This README calls the builds that use SDL2 "SDL2 builds".
 | Gamepad | Yes | Yes | Yes | No | Yes (untested) |
 | Gamepad D-pad and menus | No | Yes | Yes | No | Yes (untested) |
 | Smooth drawing | No | Yes | Yes | No | No |
+| Sound volume | No | Yes | Yes | Yes | Yes (untested) |
+| Settings are saved | Yes (untested) | Yes | Yes | Yes | No |
 
 The other platforms (Pandora, Pyra, ODROID, CHIP) use SDL 1.2 by default.
 
@@ -120,16 +122,19 @@ On Windows, macOS, Linux and the web:
 - Cmd+Return switches full screen on and off (macOS)
 
 In the menus, the up and down arrows move and Enter or Space chooses. Left and right
-(or Enter) change the league. Esc goes back, and on the track menu it quits (not on the
-web). The paused menu can turn the car round, start the race again or go back to the
-track menu. The keys 1 to 8, S, L and M still work as well.
+(or Enter) change the league and the settings. Esc goes back, and on the main menu it
+moves to Quit and then quits (not on the web). The paused menu can turn the car round,
+start the race again or go back to the track menu. The keys 1 to 8, S, L and M still
+work as well.
 
-Damage shows as a crack and holes along the top of the cockpit. With `--wreck`
-(not on Windows or the web) it counts, as on the Amiga: it lasts for the whole
+The main menu has a page of settings, which are saved (see below).
+
+Damage shows as a crack and holes along the top of the cockpit. With "Damage wrecks the
+car" on the settings page, or `--wreck` (not on Windows or the web), it counts, as on the Amiga: it lasts for the whole
 race, also when the car is put back on the track, and if the crack reaches the
 other side the car is wrecked and the race is lost.
 
-With `--crane` (not on Windows or the web) a crane puts the car on the track, as on
+With "Crane" on the settings page, or `--crane` (not on Windows or the web), a crane puts the car on the track, as on
 the Amiga: it lifts the car from beside the track and swings it over the road. At the
 start of a race it drops the car by itself, and the opponent waits for that. When the
 car has come off the track, press boost to drop it.
@@ -158,7 +163,20 @@ The macOS and Linux SDL2 builds can draw at the screen's refresh rate instead
 of at each physics step. Each picture is drawn part way between the last two
 physics steps, so the picture is about one step (roughly 120 ms) behind the
 game. The physics and the 50 Hz game tick are not changed. It is off by
-default: start the game with `--smooth`, or press I while playing.
+default: switch it on on the settings page, start the game with `--smooth`, or press I
+while playing.
+
+## Saved settings
+
+The settings page, the scenery (F4), smooth drawing (I), and the last track and league
+are saved in a text file as soon as they change:
+
+- macOS: `~/Library/Application Support/StuntCarRacer/settings.txt`
+- Linux: `~/.config/stuntcarracer/settings.txt` (or in `$XDG_CONFIG_HOME`)
+- Windows: `%APPDATA%\StuntCarRacer\settings.txt`
+
+On the web they last until the page is closed. Options such as `--wreck` count for that
+game only and are not saved. Delete the file to go back to the normal settings.
 
 [![Play on Youtube](https://img.youtube.com/vi/qKTFntQtG6E/0.jpg)](https://www.youtube.com/watch?v=qKTFntQtG6E)
 

@@ -3,14 +3,16 @@
 
 #include "dxstdafx.h"
 
-// The game's menus: the track menu, the track preview, the paused page and the end of a race.
-// Each is a list of rows with a bar on one of them. Which page is open follows from GameMode and
-// bPaused, so the menus have no state of their own apart from the place of the bar.
+// The game's menus. Each page is a list of rows with a bar on one of them. Which page is open follows
+// from GameMode and bPaused, except that the main menu, the track menu and the settings are all
+// TRACK_MENU, so for those the page is kept here.
 
 typedef enum
 	{
 	MENU_NONE = 0,		// driving
+	MENU_MAIN,
 	MENU_TRACKS,
+	MENU_SETTINGS,
 	MENU_PREVIEW,
 	MENU_PAUSED,
 	MENU_GAME_OVER
@@ -29,9 +31,11 @@ typedef enum
 #define	MAX_MENU_TEXT	(80)
 
 extern MenuPageType GetMenuPage (void);
+extern void OpenMenuPage (MenuPageType page);	// MENU_MAIN, MENU_TRACKS or MENU_SETTINGS
 extern long GetMenuRows (void);		// number of rows on the page
 extern long GetMenuBar (void);		// the row the bar is on
 extern void GetMenuText (long row, WCHAR *text);	// text has room for MAX_MENU_TEXT
+extern bool GetMenuValue (long row, WCHAR *text);	// for a second column, false if the row has none
 
 // Returns false if no page is open, so that the key or button is for driving
 extern bool MenuAction (MenuActionType action);

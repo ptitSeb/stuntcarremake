@@ -67,9 +67,12 @@ struct UTVERTEX
 /*	============================== */
 /*	External function declarations */
 /*	============================== */
+#include "settings.h"
+
 // What the menus can do. The letter and number keys do the same things
 extern bool SelectTrack (long track_number);
 extern void SwitchLeague (void);
+extern void ShowMainMenu (void);
 extern void ShowTrackMenu (void);
 extern void ShowTrackPreview (void);
 extern void StartRace (void);
@@ -78,6 +81,11 @@ extern void PauseRace (void);
 extern void ContinueRace (void);
 extern void TurnCarRound (void);
 extern void QuitGame (void);
+
+// The settings as the game uses them now. An option on the command line changes them without saving
+extern bool IsSettingUsed (SettingType setting);		// in this build
+extern long GetGameSetting (SettingType setting);
+extern void ChangeGameSetting (SettingType setting, long value);	// use it from now on, and save it
 
 extern void GetScreenDimensions( long *screen_width,
 								 long *screen_height );

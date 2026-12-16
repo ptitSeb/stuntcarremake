@@ -308,7 +308,7 @@ static long InitialiseData( void )
 
 	CreateSinCosTable();
 
-	ConvertAmigaTrack(LITTLE_RAMP);
+	ConvertAmigaTrack(GetSetting(SETTING_TRACK) - 1);	// Little Ramp, or the last one raced on
 
 	// Seed the random-number generator with current time so that
 	// the numbers will be different every time we run
@@ -1258,11 +1258,12 @@ bool SelectTrack( long track_number )
 void SwitchLeague( void )
 	{
 	bSuperLeague = !bSuperLeague;
+	SetSetting(SETTING_SUPER_LEAGUE, bSuperLeague);
 	CreateCarVertexBuffer(DXUTGetD3DDevice());	// recreate car
 	if (TrackID != NO_TRACK) SelectTrack(TrackID);
 	}
 
-void ShowTrackMenu( void )
+static void EndRace( void )
 	{
 	if (GameMode == TRACK_MENU)
 		return;
@@ -1276,10 +1277,24 @@ void ShowTrackMenu( void )
 	ResetDrawBridge();
 	}
 
+void ShowMainMenu( void )
+	{
+	EndRace();
+	OpenMenuPage(MENU_MAIN);
+	}
+
+void ShowTrackMenu( void )
+	{
+	EndRace();
+	OpenMenuPage(MENU_TRACKS);
+	}
+
 void ShowTrackPreview( void )
 	{
 	if (TrackID == NO_TRACK)
 		return;
+
+	SetSetting(SETTING_TRACK, TrackID + 1);
 
 	bNewGame = TRUE;	// Used here just to reset the opponent's car, which is then shown during the track preview
 	ResetPlayer();		// Also reset player to clear values if there was a previous game (CarBehaviour normally does this, but isn't called for track preview)
@@ -1351,6 +1366,73 @@ void QuitGame( void )
 
 
 /*	======================================================================================= */
+/*	Function:		IsSettingUsed, GetGameSetting, UseSetting, ChangeGameSetting				*/
+/*																							*/
+/*	Description:	Where the game keeps each setting										*/
+/*	======================================================================================= */
+
+bool IsSettingUsed( SettingType setting )
+	{
+#ifndef SMOOTH_DRAWING
+	if (setting == SETTING_SMOOTH) return false;
+#endif
+#ifndef linux
+	if (setting == SETTING_VOLUME) return false;
+#endif
+	return true;
+	}
+
+long GetGameSetting( SettingType setting )
+	{
+	switch (setting)
+		{
+#ifdef SMOOTH_DRAWING
+		case SETTING_SMOOTH:	return bSmoothDrawing;
+#endif
+		case SETTING_WRECK:		return bWreckEndsRace;
+		case SETTING_CRANE:		return bCrane;
+		case SETTING_SCENERY:	return GetSceneryType();
+		default:				return GetSetting(setting);
+		}
+	}
+
+static void UseSetting( SettingType setting, long value )
+	{
+	switch (setting)
+		{
+#ifdef SMOOTH_DRAWING
+		case SETTING_SMOOTH:	bSmoothDrawing = (value != 0); break;
+#endif
+		case SETTING_WRECK:		bWreckEndsRace = (value != 0); break;
+		case SETTING_CRANE:		bCrane = (value != 0); break;
+		case SETTING_SCENERY:	SetSceneryType(value); break;
+#ifdef linux
+		case SETTING_VOLUME:	sound_set_level(value); break;
+#endif
+		case SETTING_SUPER_LEAGUE:	bSuperLeague = (value != 0); break;
+		default:				break;
+		}
+	}
+
+void ChangeGameSetting( SettingType setting, long value )
+	{
+	SetSetting(setting, value);
+	UseSetting(setting, value);
+
+	if ((setting == SETTING_VOLUME) && HitCarSoundBuffer)
+		HitCarSoundBuffer->Play(0, 0, 0);	// to hear the new volume
+	}
+
+// When the game starts. The sound isn't ready yet, so main sets the volume
+static void UseSavedSettings( void )
+	{
+	LoadSettings();
+	for (long i = 0; i < NUM_SETTINGS; i++)
+		if (i != SETTING_VOLUME) UseSetting((SettingType)i, GetSetting((SettingType)i));
+	}
+
+
+/*	======================================================================================= */
 /*	Function:		DrawMenuRows															*/
 /*																							*/
 /*	Description:	Output the rows of the open menu page, with the bar's row in white		*/
@@ -1374,6 +1456,7 @@ static void DrawMenuRows( CDXUTTextHelper &txtHelper, int x, int y, int lineHeig
 	{
 	const D3DXCOLOR white( 1.0f, 1.0f, 1.0f, 1.0f ), yellow( 1.0f, 1.0f, 0.0f, 1.0f );
 	const long bar = GetMenuBar(), rows = GetMenuRows();
+	const int valueX = x + lineHeight * 15;		// beyond the longest text on the settings page
 	WCHAR text[MAX_MENU_TEXT];
 
 	for (long row = 0; row < rows; row++, y += lineHeight)
@@ -1382,6 +1465,8 @@ static void DrawMenuRows( CDXUTTextHelper &txtHelper, int x, int y, int lineHeig
 		if (row == bar)
 			DrawMenuText( txtHelper, x, y, L">", white, shadow );
 		DrawMenuText( txtHelper, x + lineHeight, y, text, (row == bar) ? white : yellow, shadow );
+		if (GetMenuValue( row, text ))
+			DrawMenuText( txtHelper, valueX, y, text, (row == bar) ? white : yellow, shadow );
 		}
 	txtHelper.SetForegroundColor( yellow );
 	}
@@ -1408,29 +1493,40 @@ static void HandleTrackMenu( CDXUTTextHelper &txtHelper )
 	float textScale = GetTextScale();
 	const int x = static_cast<int>((2+(wideScreen?10:0)) * textScale);
 	txtHelper.SetInsertionPos( x, static_cast<int>(15*7*textScale) );
-	txtHelper.DrawTextLine( L"Choose track :-" );
+	const MenuPageType page = GetMenuPage();
+	txtHelper.DrawTextLine( (page == MENU_MAIN) ? L"Stunt Car Racer" : (page == MENU_SETTINGS) ? L"Settings :-" : L"Choose track :-" );
 	DrawMenuRows( txtHelper, x, static_cast<int>(15*8*textScale), static_cast<int>(15*textScale), 0 );
 
 	// output instructions
 	const D3DSURFACE_DESC *pd3dsdBackBuffer = DXUTGetBackBufferSurfaceDesc();
 	txtHelper.SetInsertionPos( x, static_cast<int>(pd3dsdBackBuffer->Height-15*8*textScale) );
 	txtHelper.DrawFormattedTextLine( L"Current track - " STRING, (TrackID == NO_TRACK ? L"None" : GetTrackName(TrackID)));
-#ifdef __EMSCRIPTEN__
-	txtHelper.DrawTextLine( L"Arrow keys to move, Enter or Space to choose" );
-#else
-	txtHelper.DrawTextLine( L"Arrow keys to move, Enter or Space to choose, Escape to quit" );
-#endif
+	if (page == MENU_SETTINGS)
+		{
+		txtHelper.DrawTextLine( L"Up and down to move, left and right to change, Escape to go back" );
+
+		// The keys for tracks are for the other pages. The letters and numbers aren't used here
+		if (((keyPress >= firstMenuOption) && (keyPress <= lastMenuOption)) || (keyPress == LEAGUEMENU) || (keyPress == STARTMENU))
+			keyPress = '\0';
+		return;
+		}
+	if (page == MENU_MAIN)
+		txtHelper.DrawTextLine( L"Arrow keys to move, Enter or Space to choose" );
+	else
+		txtHelper.DrawTextLine( L"Arrow keys to move, Enter or Space to choose, Escape to go back" );
 	txtHelper.DrawTextLine( L"Or '1' to '8', then 'S' to select.  'L' to switch Super League On/Off" );
 
 	if ((keyPress >= firstMenuOption) && (keyPress <= lastMenuOption))
 		{
 		if (! SelectTrack(keyPress - firstMenuOption))	// start at 0
 			return;
+		ShowTrackMenu();	// from the main menu
 		keyPress = '\0';
 		}
 	else if (keyPress == LEAGUEMENU)
 		{
 		SwitchLeague();
+		ShowTrackMenu();
 		keyPress = '\0';
 		}
 
@@ -2073,6 +2169,7 @@ void CALLBACK KeyboardProc( UINT nChar, bool bKeyDown, bool bAltDown, void *pUse
 
         case VK_F4:
             NextSceneryType();
+            SetSetting(SETTING_SCENERY, GetSceneryType());
             break;
 
         case VK_F5:
@@ -2260,6 +2357,7 @@ INT WINAPI WinMain( HINSTANCE, HINSTANCE, LPSTR, int )
     DXUTSetCallbackFrameMove( OnFrameMove );
    
     // Perform any application-level initialization here
+	UseSavedSettings();
 	if (!InitialiseData())
 	    return DXUTGetExitCode();
 
@@ -2369,6 +2467,7 @@ bool process_events()
 
 				case SDLK_F4:
 					NextSceneryType();
+					SetSetting(SETTING_SCENERY, GetSceneryType());
 					break;
 
 				case SDLK_F5:
@@ -2402,7 +2501,7 @@ bool process_events()
 
 #ifdef SMOOTH_DRAWING
 				case SDLK_i:
-					bSmoothDrawing = !bSmoothDrawing;
+					ChangeGameSetting(SETTING_SMOOTH, !bSmoothDrawing);
 					smoothLabelEndTime = DXUTGetTime() + 2.0;
 					break;
 #endif
@@ -2844,6 +2943,9 @@ int main(int argc, const char** argv)
 
 	TTF_Init();
 
+	// before the command line, which is for this time only
+	UseSavedSettings();
+
 	// crude command line parameter reading
 	int nomsaa = 0;
 	int fullscreen = 0;
@@ -3134,7 +3236,8 @@ int main(int argc, const char** argv)
 	pd3dDevice.SetTextureStageState( 0, D3DTSS_COLOROP, D3DTOP_DISABLE );
 
 	sound_init();
-
+	if (GetSetting(SETTING_VOLUME) != GetSettingMaximum(SETTING_VOLUME))
+		sound_set_level(GetSetting(SETTING_VOLUME));
 
 	CreateFonts();
 	LoadTextures();
