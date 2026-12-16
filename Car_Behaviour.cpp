@@ -3682,8 +3682,9 @@ extern unsigned char sections_car_can_be_put_on[];
 
 // Pieces where the car can't be put back, because it couldn't get over the next jump from there:
 // those on the way up to a jump and those in its gap. The car goes back to the restart piece instead.
-// (Amiga StuntCarRacer also rejected Track specific pieces, DAT.1c8e8, but that data isn't available.
-// These were found by starting from every piece near every jump, standard and super league.)
+// (Amiga StuntCarRacer also rejected Track specific pieces, DAT.1c8e8, at the end of each track's data.
+// They keep the car out of the gaps, but not from being put down right before a jump. These go back
+// further. They were found by starting from every piece near every jump, standard and super league.)
 //
 // Some jumps can rarely be made from a standing start, and none are certain without boost, so a car
 // that fails at the same jump twice is put down beyond it. Otherwise it could be there for ever.
