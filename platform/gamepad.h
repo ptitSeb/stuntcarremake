@@ -9,9 +9,8 @@
 
 void GamepadInit();
 
-// Pass every SDL event to this. Opens and closes pads, and turns menu buttons
-// into the matching key presses.
-void GamepadEvent( const SDL_Event &event, GameModeType gameMode, long trackID, bool paused );
+// Pass every SDL event to this. Opens and closes pads, and works the menus.
+void GamepadEvent( const SDL_Event &event, GameModeType gameMode, bool paused );
 
 // The driving controls held now, as KEY_P1_ flags
 DWORD GamepadInput();

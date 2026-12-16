@@ -115,9 +115,14 @@ On Windows, macOS, Linux and the web:
 - R turns the car round
 - P pauses, O resumes
 - M goes back to the track menu
-- Esc quits (not on the web)
+- Esc opens the paused menu
 - I switches smooth drawing on and off (macOS and Linux SDL2 builds, see below)
 - Cmd+Return switches full screen on and off (macOS)
+
+In the menus, the up and down arrows move and Enter or Space chooses. Left and right
+(or Enter) change the league. Esc goes back, and on the track menu it quits (not on the
+web). The paused menu can turn the car round, start the race again or go back to the
+track menu. The keys 1 to 8, S, L and M still work as well.
 
 Damage shows as a crack and holes along the top of the cockpit. With `--wreck`
 (not on Windows or the web) it counts, as on the Amiga: it lasts for the whole
@@ -135,9 +140,10 @@ Buttons are named Xbox style, with the PlayStation names in brackets.
 - Left stick for turning (or the D-pad, SDL2 builds)
 - Right trigger to accelerate, left trigger or B (Circle) to brake
 - A (Cross) for boost
-- In the menus (SDL2 builds): D-pad to choose a track, A (Cross) to select and
-  start, Start (Options) to pause and resume, Back (Share or Create) for the
-  track menu
+- In the menus (SDL2 builds): D-pad or left stick to move, A (Cross) to choose,
+  B (Circle) to go back
+- Start (Options) to pause and resume, Back (Share or Create) for the track menu
+  (SDL2 builds)
 
 On Pandora:
 
