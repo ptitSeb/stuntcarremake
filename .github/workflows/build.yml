@@ -4,6 +4,10 @@
 # every push and pull request. The web build of master is published to GitHub
 # Pages. When a tag is pushed, the Windows program is added to the GitHub release
 # of that tag.
+#
+# Every run that is not a tag also keeps a Windows program and Linux packages for
+# x86_64 and arm64 as workflow artifacts, for a week, so a pull request can be
+# tested without a local build.
 
 name: Build
 
@@ -47,6 +51,60 @@ jobs:
       # An unknown option makes the game print its options and exit, before it opens a window
       - name: Check that it starts
         run: ./build/stuntcarracer --ci-check | grep "Options are"
+
+  # A package of each Linux architecture, kept as an artifact of the run. Both
+  # architectures build on the same Ubuntu release, so the two packages ask for
+  # the same glibc.
+  linux-package:
+    name: Linux package (${{ matrix.arch }})
+    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake pkg-config \
+            libopenal-dev libglm-dev libgl-dev libglu1-mesa-dev libsdl2-dev libsdl2-ttf-dev
+
+      - name: Configure
+        run: cmake -S . -B build -DSTUNT_PLATFORM=LINUX -DSTUNT_SDL2=ON -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build -j "$(nproc)"
+
+      - name: Check that it starts
+        run: ./build/stuntcarracer --ci-check | grep "Options are"
+
+      # The game reads its data from the directory holding the executable, so the
+      # package is the executable next to the directories and font it needs.
+      - name: Package
+        run: |
+          package="StuntCarRacer-linux-${{ matrix.arch }}"
+          mkdir -p "$package"
+          cp build/stuntcarracer "$package/"
+          cp -r Tracks Sounds Bitmap "$package/"
+          cp DejaVuSans-Bold.ttf "$package/"
+          cp LICENSE LICENSE-DejaVu THIRD-PARTY.md "$package/"
+          tar -czf "$package.tar.gz" "$package"
+          ls -l "$package.tar.gz"
+
+      - name: Keep the package for a week
+        uses: actions/upload-artifact@v7
+        with:
+          name: linux-${{ matrix.arch }}
+          path: StuntCarRacer-linux-${{ matrix.arch }}.tar.gz
+          retention-days: 7
+          if-no-files-found: error
 
   macos:
     name: macOS
@@ -108,13 +166,14 @@ jobs:
         shell: pwsh
         run: if (-not (Test-Path Release/StuntCarRacer.exe)) { throw "Release/StuntCarRacer.exe is missing" }
 
-      - name: Keep the program for the release
-        if: startsWith(github.ref, 'refs/tags/')
+      # The release job takes it from the run of a tag; on every other run it is
+      # only kept for testing.
+      - name: Keep the program
         uses: actions/upload-artifact@v7
         with:
           name: windows-program
           path: Release/StuntCarRacer.exe
-          retention-days: 1
+          retention-days: 7
 
   emscripten:
     name: Emscripten (web)
