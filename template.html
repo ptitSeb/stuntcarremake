@@ -23,13 +23,17 @@
         align-items: center;
         justify-content: center;
       }
+      /* SDL measures the canvas while it is temporarily 1x1, so the aspect has
+         to come from the stylesheet rather than from the canvas attributes. */
       .game {
         width: auto;
         height: 100%;
+        aspect-ratio: 800 / 480;
       }
       .portrait{
         width: 100%;
         height: auto;
+        aspect-ratio: 800 / 480;
       }
       .loading {
         position: absolute;
@@ -41,7 +45,8 @@
   </head>
   <body>
     <div class="emscripten">
-      <canvas class="game portrait" oncontextmenu="event.preventDefault()"></canvas>
+      <!-- The SDL Emscripten driver drives the canvas named #canvas. -->
+      <canvas id="canvas" class="game portrait" oncontextmenu="event.preventDefault()"></canvas>
       <div class="loading">Loading...</div>
     </div>
     <script type="text/javascript">
