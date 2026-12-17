@@ -3162,6 +3162,7 @@ int main(int argc, const char** argv)
 	SDL_GetWindowSize(window, &screenW, &screenH);
 	SDL_SetWindowTitle(window, maintitle);
 #endif
+#ifndef __APPLE__	// on a Mac it would replace the app's own icon in the Dock while the game runs
 	{
 		// icon...
 		int x,y,n;
@@ -3184,6 +3185,7 @@ int main(int argc, const char** argv)
 			free(img);
 		}
 	}
+#endif
 #ifndef USE_SDL2
 	screen = SDL_SetVideoMode( screenW, screenH, 32, flags );
     if ( screen == NULL ) {
