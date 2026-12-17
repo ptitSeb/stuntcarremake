@@ -50,4 +50,9 @@ public:
 	void Vibrate(const unsigned short leftVal = 0, const unsigned short rightVal = 0);
 };
 
+#ifndef linux
+// Works the menus with player 1's controller, as platform/gamepad.cpp does in the SDL2 builds. Call once per frame
+void XInputMenus();
+#endif
+
 #endif

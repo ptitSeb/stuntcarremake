@@ -15,7 +15,8 @@ This README calls the builds that use SDL2 "SDL2 builds".
 | --- | --- | --- | --- | --- | --- |
 | Resizable window | Yes | Yes | Yes | No | Yes |
 | Gamepad | Yes | Yes | Yes | No | Yes (untested) |
-| Gamepad D-pad and menus | No | Yes | Yes | No | Yes (untested) |
+| Gamepad in the menus | Yes (untested) | Yes | Yes | No | Yes (untested) |
+| Gamepad D-pad for turning | No | Yes | Yes | No | Yes (untested) |
 | Smooth drawing | No | Yes | Yes | No | No |
 | Sound volume | No | Yes | Yes | Yes | Yes (untested) |
 | Settings are saved | Yes (untested) | Yes | Yes | Yes | No |
@@ -145,10 +146,9 @@ Buttons are named Xbox style, with the PlayStation names in brackets.
 - Left stick for turning (or the D-pad, SDL2 builds)
 - Right trigger to accelerate, left trigger or B (Circle) to brake
 - A (Cross) for boost
-- In the menus (SDL2 builds): D-pad or left stick to move, A (Cross) to choose,
+- In the menus: D-pad or left stick to move, A (Cross) to choose,
   B (Circle) to go back
 - Start (Options) to pause and resume, Back (Share or Create) for the track menu
-  (SDL2 builds)
 
 On Pandora:
 
