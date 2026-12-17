@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later
 #
-# Builds the game on Linux (SDL 1.2 and SDL 2), macOS and Windows on every push and pull request.
-# When a tag is pushed, the Windows program is added to the GitHub release of that tag.
-# Emscripten is not built here: it needs gl4es.
+# Builds the game on Linux (SDL 1.2 and SDL 2), macOS, Windows and for the web on
+# every push and pull request. The web build of master is published to GitHub
+# Pages. When a tag is pushed, the Windows program is added to the GitHub release
+# of that tag.
 
 name: Build
 
@@ -115,6 +116,116 @@ jobs:
           path: Release/StuntCarRacer.exe
           retention-days: 1
 
+  emscripten:
+    name: Emscripten (web)
+    runs-on: ubuntu-latest
+    env:
+      # Bump this to move the web build to a newer toolchain: the caches follow it.
+      EMSCRIPTEN_VERSION: 7.0.1
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake libglm-dev
+
+      - name: Cache the Emscripten SDK
+        id: emsdk
+        uses: actions/cache@v6
+        with:
+          path: emsdk
+          key: emsdk-${{ env.EMSCRIPTEN_VERSION }}
+
+      - name: Install Emscripten
+        if: steps.emsdk.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 https://github.com/emscripten-core/emsdk.git emsdk
+          ./emsdk/emsdk install "$EMSCRIPTEN_VERSION"
+
+      # activate writes the SDK configuration outside the cached directory, so it runs
+      # even when the SDK itself came from the cache.
+      - name: Activate Emscripten
+        run: ./emsdk/emsdk activate "$EMSCRIPTEN_VERSION"
+
+      - name: Put Emscripten on the PATH
+        run: echo "$PWD/emsdk/upstream/emscripten" >> "$GITHUB_PATH"
+
+      # Emscripten minifies the HTML shell with html-minifier-terser, which lives in its
+      # own node_modules; the SDK install does not set that up.
+      - name: Install Emscripten's npm dependencies
+        run: |
+          EMS_ROOT="$(dirname "$(readlink -f "$(command -v emcc)")")"
+          if [ ! -d "$EMS_ROOT/node_modules/html-minifier-terser" ]; then
+            cd "$EMS_ROOT" && npm install --omit=dev --no-audit --no-fund
+          fi
+
+      # The web build links against gl4es, which has to be built for Emscripten.
+      - name: Get gl4es
+        uses: actions/checkout@v7
+        with:
+          repository: ptitSeb/gl4es
+          path: gl4es
+
+      - name: Resolve the gl4es revision
+        id: gl4esrev
+        run: echo "sha=$(git -C gl4es rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache the gl4es build
+        id: gl4es
+        uses: actions/cache@v6
+        with:
+          path: gl4es/lib/libGL.a
+          key: gl4es-${{ steps.gl4esrev.outputs.sha }}-emscripten-${{ env.EMSCRIPTEN_VERSION }}
+
+      - name: Build gl4es
+        if: steps.gl4es.outputs.cache-hit != 'true'
+        run: |
+          emcmake cmake -S gl4es -B gl4es/build -DCMAKE_BUILD_TYPE=Release -DNOX11=ON -DNOEGL=ON -DSTATICLIB=ON
+          cmake --build gl4es/build -j "$(nproc)"
+
+      # The Emscripten toolchain only searches its own sysroot for headers, so the host
+      # libglm-dev is invisible to find_path(). A directory holding nothing but glm/ is
+      # offered instead: CMake finds GLM there, and no host header leaks into the build.
+      - name: Make GLM visible to the toolchain
+        run: |
+          mkdir -p glm-include
+          ln -s /usr/include/glm glm-include/glm
+
+      - name: Configure
+        run: |
+          emcmake cmake -S . -B build \
+            -DSTUNT_PLATFORM=EMSCRIPTEN \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DSTUNT_GL4ES_DIR="$PWD/gl4es" \
+            -DCMAKE_FIND_ROOT_PATH="$PWD/glm-include" \
+            -DSTUNT_GLM_DIR="$PWD/glm-include"
+
+      - name: Build
+        run: cmake --build build -j "$(nproc)"
+
+      - name: Check the web build
+        run: |
+          for f in docs/index.html docs/index.js docs/index.wasm docs/index.data; do
+            if [ ! -s "$f" ]; then
+              echo "$f was not produced"
+              exit 1
+            fi
+          done
+          ls -l docs/index.html docs/index.js docs/index.wasm docs/index.data
+
+      # Only what the page needs: docs/ also holds the old checked-in wasm and wast.
+      - name: Collect the page
+        run: |
+          mkdir -p web
+          cp docs/index.html docs/index.js docs/index.wasm docs/index.data web/
+
+      - name: Keep the page for the deploy
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: web
+          retention-days: 7
+
   # Took over from AppVeyor: the only job that can write to the repository, and it runs
   # only for tags.
   release:
@@ -139,3 +250,22 @@ jobs:
           else
             gh release create "$TAG" StuntCarRacer.exe --title "$TAG" --notes "Windows build" -R "$GITHUB_REPOSITORY"
           fi
+
+  # Publishes the web build of master. This needs the Pages source of the repository
+  # to be set to "GitHub Actions"; the pages it deploys replace whatever is served
+  # from docs/ today.
+  pages:
+    name: Deploy the web build
+    needs: emscripten
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deploy
+        uses: actions/deploy-pages@v5
