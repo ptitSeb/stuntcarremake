@@ -14,11 +14,11 @@ This README calls the builds that use SDL2 "SDL2 builds".
 | | Windows | macOS | Linux, SDL2 | Linux, SDL 1.2 | Web |
 | --- | --- | --- | --- | --- | --- |
 | Resizable window | Yes | Yes | Yes | No | Yes |
-| Gamepad | Yes | Yes | Yes | No | Yes (untested) |
-| Gamepad in the menus | Yes (untested) | Yes | Yes | No | Yes (untested) |
-| Gamepad D-pad for turning | No | Yes | Yes | No | Yes (untested) |
+| Gamepad | Yes | Yes | Yes | No | Yes |
+| Gamepad in the menus | Yes (untested) | Yes | Yes | No | Yes |
+| Gamepad D-pad for turning | No | Yes | Yes | No | Yes |
 | Smooth drawing | No | Yes | Yes | No | No |
-| Sound volume | No | Yes | Yes | Yes | Yes (untested) |
+| Sound volume | No | Yes | Yes | Yes | Yes |
 | Settings are saved | Yes (untested) | Yes | Yes | Yes | No |
 
 The other platforms (Pandora, Pyra, ODROID, CHIP) use SDL 1.2 by default.
