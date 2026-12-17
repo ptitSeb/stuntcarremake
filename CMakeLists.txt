@@ -233,6 +233,9 @@ elseif(STUNT_PLATFORM STREQUAL "CHIP")
     list(APPEND STUNT_PLATFORM_LINK_OPTIONS -mcpu=cortex-a8 -mfpu=neon -mfloat-abi=hard)
 elseif(STUNT_PLATFORM STREQUAL "EMSCRIPTEN")
     list(APPEND STUNT_PLATFORM_DEFINITIONS linux USE_SDL2 SOUND_OPENAL)
+    # The SDL ports are only needed at link time, but emcc adds their headers to the
+    # search path when it sees the flags while compiling, so they go on both sides.
+    list(APPEND STUNT_PLATFORM_COMPILE_OPTIONS -sUSE_SDL=2 -sUSE_SDL_TTF=2)
 elseif(STUNT_PLATFORM STREQUAL "MACOS")
     # The sources use "linux" to mean "not Windows"
     list(APPEND STUNT_PLATFORM_DEFINITIONS linux MACOS SOUND_OPENAL GL_SILENCE_DEPRECATION)
@@ -358,10 +361,14 @@ elseif(STUNT_PLATFORM STREQUAL "EMSCRIPTEN")
         -sUSE_SDL=2
         -sUSE_SDL_TTF=2
         --emrun
-        --preload-file "${CMAKE_CURRENT_SOURCE_DIR}/Tracks"
-        --preload-file "${CMAKE_CURRENT_SOURCE_DIR}/Sounds"
-        --preload-file "${CMAKE_CURRENT_SOURCE_DIR}/Bitmap"
-        --embed-file "${CMAKE_CURRENT_SOURCE_DIR}/DejaVuSans-Bold.ttf"
+        # The @ destinations give the virtual paths the game asks for, whatever the
+        # build directory is. The = form keeps CMake from merging the repeated flags
+        # into a single one, and everything is preloaded because file_packager refuses
+        # to mix --preload and --embed in the same package.
+        --preload-file=${CMAKE_CURRENT_SOURCE_DIR}/Tracks@Tracks
+        --preload-file=${CMAKE_CURRENT_SOURCE_DIR}/Sounds@Sounds
+        --preload-file=${CMAKE_CURRENT_SOURCE_DIR}/Bitmap@Bitmap
+        --preload-file=${CMAKE_CURRENT_SOURCE_DIR}/DejaVuSans-Bold.ttf@DejaVuSans-Bold.ttf
         --shell-file "${CMAKE_CURRENT_SOURCE_DIR}/template.html"
     )
     set_target_properties(stuntcarracer PROPERTIES
