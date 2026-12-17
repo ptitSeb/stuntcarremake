@@ -104,6 +104,17 @@ void NextSceneryType( void )
 		current_scenery_type = MIN_SCENERY_TYPE;
 	}
 
+// for the settings, where it is 1 to 5
+long GetSceneryType( void )
+	{
+	return current_scenery_type + 1;
+	}
+
+void SetSceneryType( long scenery_type )
+	{
+	current_scenery_type = scenery_type - 1;
+	}
+
 /*	======================================================================================= */
 /*	Function:		DrawHorizon																*/
 /*																							*/

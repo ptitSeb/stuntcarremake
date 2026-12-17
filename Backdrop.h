@@ -34,5 +34,7 @@ extern void DrawBackdrop( long viewpoint_y,
 						  long viewpoint_z_angle );
 
 extern void NextSceneryType( void );
+extern long GetSceneryType( void );
+extern void SetSceneryType( long scenery_type );
 
 #endif	/* _BACKDROP */

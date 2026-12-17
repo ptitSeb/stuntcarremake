@@ -64,6 +64,7 @@
     <ClInclude Include="StuntCarRacer.h" />
     <ClInclude Include="Track.h" />
     <ClInclude Include="menu.h" />
+    <ClInclude Include="settings.h" />
     <ClInclude Include="wavefunctions.h" />
     <ClInclude Include="XBOXController.h" />
     <ClInclude Include="3D_Engine.h" />
@@ -97,6 +98,7 @@
     <ClCompile Include="StuntCarRacer.cpp" />
     <ClCompile Include="Track.cpp" />
     <ClCompile Include="menu.cpp" />
+    <ClCompile Include="settings.cpp" />
     <ClCompile Include="wavefunctions.cpp" />
     <ClCompile Include="XBOXController.cpp" />
     <ClCompile Include="3D_Engine.cpp" />

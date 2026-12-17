@@ -17,6 +17,19 @@ typedef struct
 	void (*choose)(void);
 	} MENU_ROW;
 
+static void ShowSettings (void)
+	{
+	OpenMenuPage(MENU_SETTINGS);
+	}
+
+static const MENU_ROW MainRows[] = {
+	{L"Practice", ShowTrackMenu},
+	{L"Settings", ShowSettings},
+#ifndef __EMSCRIPTEN__		// a web page can't be quit
+	{L"Quit", QuitGame}
+#endif
+};
+
 static const MENU_ROW PreviewRows[] = {
 	{L"Start race", StartRace},
 	{L"Back", ShowTrackMenu}
@@ -31,21 +44,35 @@ static const MENU_ROW PausedRows[] = {
 
 static const MENU_ROW GameOverRows[] = {
 	{L"Race again", RestartRace},
-	{L"Choose a track", ShowTrackMenu}
+	{L"Choose a track", ShowTrackMenu},
+	{L"Main menu", ShowMainMenu}
 };
 
 #define	NUM_ROWS(rows)	((long)(sizeof(rows) / sizeof(rows[0])))
 
+// Rows of the main menu
+#define	SETTINGS_ROW	(1)
+#define	QUIT_ROW		(2)
+
 // Rows of the track menu
 #define	LEAGUE_ROW		(0)
 #define	FIRST_TRACK_ROW	(1)
-#define	QUIT_ROW		(FIRST_TRACK_ROW + NUM_TRACKS)
-#ifdef __EMSCRIPTEN__
-#define	NUM_TRACK_MENU_ROWS	(QUIT_ROW)			// a web page can't be quit
-#else
-#define	NUM_TRACK_MENU_ROWS	(QUIT_ROW + 1)
-#endif
+#define	TRACKS_BACK_ROW	(FIRST_TRACK_ROW + NUM_TRACKS)
 
+// Rows of the settings page, where the ones that this build can't use are left out
+static const struct
+	{
+	const WCHAR *text;
+	SettingType setting;
+	} SettingRows[] = {
+	{L"Smooth drawing", SETTING_SMOOTH},
+	{L"Damage wrecks the car", SETTING_WRECK},
+	{L"Crane", SETTING_CRANE},
+	{L"Scenery", SETTING_SCENERY},
+	{L"Sound volume", SETTING_VOLUME}
+};
+
+static MenuPageType trackMenuPage = MENU_MAIN;
 static long bar = 0;
 
 /*	======================================================================================= */
@@ -63,7 +90,7 @@ MenuPageType GetMenuPage (void)
 
 	switch (GameMode)
 		{
-		case TRACK_MENU:		page = MENU_TRACKS; break;
+		case TRACK_MENU:		page = trackMenuPage; break;
 		case TRACK_PREVIEW:		page = MENU_PREVIEW; break;
 		case GAME_IN_PROGRESS:	page = bPaused ? MENU_PAUSED : MENU_NONE; break;
 		case GAME_OVER:			page = MENU_GAME_OVER; break;
@@ -71,7 +98,7 @@ MenuPageType GetMenuPage (void)
 
 	// The track menu opens at the track, and the number keys move the bar too
 	if (page != previousPage)
-		bar = 0;
+		bar = ((page == MENU_MAIN) && (previousPage == MENU_SETTINGS)) ? SETTINGS_ROW : 0;
 	if ((page == MENU_TRACKS) && ((page != previousPage) || (TrackID != previousTrackID)))
 		bar = (TrackID == NO_TRACK) ? LEAGUE_ROW : FIRST_TRACK_ROW + TrackID;
 
@@ -80,20 +107,52 @@ MenuPageType GetMenuPage (void)
 	return page;
 	}
 
+void OpenMenuPage (MenuPageType page)
+	{
+	GetMenuPage();		// see the page that is open now
+	trackMenuPage = page;
+	GetMenuPage();
+	}
+
+// The setting in a row of the settings page, or NUM_SETTINGS for the Back row
+static SettingType GetRowSetting (long row, const WCHAR **text)
+	{
+	for (long i = 0; i < NUM_ROWS(SettingRows); i++)
+		{
+		if (!IsSettingUsed(SettingRows[i].setting))
+			continue;
+		if (row-- == 0)
+			{
+			*text = SettingRows[i].text;
+			return SettingRows[i].setting;
+			}
+		}
+	*text = L"Back";
+	return NUM_SETTINGS;
+	}
+
+// Returns NULL for the pages whose rows are not fixed
 static const MENU_ROW *GetPageRows (long *number)
 	{
+	const WCHAR *text;
+
 	switch (GetMenuPage())
 		{
+		case MENU_MAIN:			*number = NUM_ROWS(MainRows);		return MainRows;
 		case MENU_PREVIEW:		*number = NUM_ROWS(PreviewRows);	return PreviewRows;
 		case MENU_PAUSED:		*number = NUM_ROWS(PausedRows);		return PausedRows;
 		case MENU_GAME_OVER:	*number = NUM_ROWS(GameOverRows);	return GameOverRows;
-		case MENU_TRACKS:		*number = NUM_TRACK_MENU_ROWS;		return NULL;
+		case MENU_TRACKS:		*number = TRACKS_BACK_ROW + 1;		return NULL;
+		case MENU_SETTINGS:
+			for (*number = 0; GetRowSetting(*number, &text) != NUM_SETTINGS; ++*number);
+			++*number;		// Back
+			return NULL;
 		default:				*number = 0;						return NULL;
 		}
 	}
 
 /*	======================================================================================= */
-/*	Function:		GetMenuBar, GetMenuRows, GetMenuText									*/
+/*	Function:		GetMenuBar, GetMenuRows, GetMenuText, GetMenuValue						*/
 /*																							*/
 /*	Description:	What to draw															*/
 /*	======================================================================================= */
@@ -115,15 +174,36 @@ void GetMenuText (long row, WCHAR *text)
 	{
 	long number;
 	const MENU_ROW *rows = GetPageRows(&number);
+	const WCHAR *name = L"Back";
 
 	if (rows)
-		StringCchPrintf( text, MAX_MENU_TEXT, L"%ls", rows[row].text );
+		name = rows[row].text;
+	else if (GetMenuPage() == MENU_SETTINGS)
+		GetRowSetting(row, &name);
 	else if (row == LEAGUE_ROW)
-		StringCchPrintf( text, MAX_MENU_TEXT, L"League  < %ls >", bSuperLeague ? L"Super" : L"Standard" );
-	else if (row == QUIT_ROW)
-		StringCchPrintf( text, MAX_MENU_TEXT, L"Quit" );
-	else
+		name = bSuperLeague ? L"League  < Super >" : L"League  < Standard >";
+	else if (row < TRACKS_BACK_ROW)
+		{
 		StringCchPrintf( text, MAX_MENU_TEXT, L"'%ld' -  %ls", row - FIRST_TRACK_ROW + 1, GetTrackName(row - FIRST_TRACK_ROW) );
+		return;
+		}
+	StringCchPrintf( text, MAX_MENU_TEXT, L"%ls", name );
+	}
+
+bool GetMenuValue (long row, WCHAR *text)
+	{
+	const WCHAR *name;
+	SettingType setting;
+
+	if ((GetMenuPage() != MENU_SETTINGS) || ((setting = GetRowSetting(row, &name)) == NUM_SETTINGS))
+		return false;
+
+	const long value = GetGameSetting(setting);
+	if (GetSettingMaximum(setting) == 1)
+		StringCchPrintf( text, MAX_MENU_TEXT, L"< %ls >", value ? L"On" : L"Off" );
+	else
+		StringCchPrintf( text, MAX_MENU_TEXT, L"< %ld >", value );
+	return true;
 	}
 
 /*	======================================================================================= */
@@ -143,21 +223,43 @@ static void TrackMenuAction (MenuActionType action)
 
 		case MENU_CHOOSE:
 			if (bar == LEAGUE_ROW) SwitchLeague();
-			else if (bar == QUIT_ROW) QuitGame();
+			else if (bar == TRACKS_BACK_ROW) ShowMainMenu();
 			else ShowTrackPreview();
 			break;
 
 		case MENU_BACK:
-			// Only the way to Quit, so that one press too many doesn't end the game
-			if (NUM_TRACK_MENU_ROWS > QUIT_ROW) bar = QUIT_ROW;
+			ShowMainMenu();
 			break;
 
 		default:
 			// Show the track that the bar is on now
-			if ((bar >= FIRST_TRACK_ROW) && (bar < QUIT_ROW) && (bar - FIRST_TRACK_ROW != TrackID))
+			if ((bar >= FIRST_TRACK_ROW) && (bar < TRACKS_BACK_ROW) && (bar - FIRST_TRACK_ROW != TrackID))
 				SelectTrack(bar - FIRST_TRACK_ROW);
 			break;
 		}
+	}
+
+static void SettingsAction (MenuActionType action)
+	{
+	const WCHAR *text;
+	const SettingType setting = GetRowSetting(bar, &text);
+
+	if ((action == MENU_BACK) || ((action == MENU_CHOOSE) && (setting == NUM_SETTINGS)))
+		{
+		ShowMainMenu();
+		return;
+		}
+	if ((setting == NUM_SETTINGS) || (action == MENU_UP) || (action == MENU_DOWN))
+		return;
+
+	const long minimum = GetSettingMinimum(setting), maximum = GetSettingMaximum(setting);
+	long value = GetGameSetting(setting) + ((action == MENU_LEFT) ? -1 : 1);
+
+	// Left and right stop at the ends, except that On and Off just change. Choosing goes round
+	if ((maximum - minimum == 1) || (action == MENU_CHOOSE))
+		value = (value > maximum) ? minimum : (value < minimum) ? maximum : value;
+	if ((value >= minimum) && (value <= maximum))
+		ChangeGameSetting(setting, value);
 	}
 
 bool MenuAction (MenuActionType action)
@@ -174,11 +276,15 @@ bool MenuAction (MenuActionType action)
 
 	if (page == MENU_TRACKS)
 		TrackMenuAction(action);
+	else if (page == MENU_SETTINGS)
+		SettingsAction(action);
 	else if (action == MENU_CHOOSE)
 		rows[bar].choose();
 	else if (action == MENU_BACK)
 		{
-		if (page == MENU_PAUSED) ContinueRace();
+		// On the main menu only the way to Quit, so that one press too many doesn't end the game
+		if (page == MENU_MAIN) { if (number > QUIT_ROW) bar = QUIT_ROW; }
+		else if (page == MENU_PAUSED) ContinueRace();
 		else ShowTrackMenu();
 		}
 	return true;
@@ -216,7 +322,7 @@ bool MenuKeyDown (UINT key, MenuActionType action)
 		PauseRace();
 		used = true;
 		}
-	else if ((action == MENU_BACK) && (GetMenuPage() == MENU_TRACKS))
+	else if ((action == MENU_BACK) && (GetMenuPage() == MENU_MAIN) && (bar == QUIT_ROW))
 		{
 		QuitGame();
 		used = true;
