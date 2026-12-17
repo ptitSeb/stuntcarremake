@@ -215,8 +215,10 @@ static void DrawHorizon( long viewpoint_y,
 			z = 1;
 			}
 
-		x = (trans_x * focal) / z + screen_width/2;
-		y = (trans_y * focal) / z + screen_height/2;
+		// 64-bit product: trans_x is a 16.16 fixed point value near 2^30, so a
+		// 32-bit long would overflow on the wasm and 32-bit ARM builds.
+		x = (long)(((long long)trans_x * focal) / z) + screen_width/2;
+		y = (long)(((long long)trans_y * focal) / z) + screen_height/2;
 
 		// store screen x and screen y
 		screen_coords[i].x = x;
@@ -904,8 +906,8 @@ static void DrawScenery( long viewpoint_y,
 				z = 1;
 				}
 
-			x = (trans_x * focal) / z + screen_width/2;
-			y = (trans_y * focal) / z + screen_height/2;
+			x = (long)(((long long)trans_x * focal) / z) + screen_width/2;
+			y = (long)(((long long)trans_y * focal) / z) + screen_height/2;
 
 			// store screen x and screen y
 			screen_coords[i].x = x;
