@@ -214,7 +214,7 @@ jobs:
           done
           ls -l docs/index.html docs/index.js docs/index.wasm docs/index.data
 
-      # Only what the page needs: docs/ also holds the old checked-in wasm and wast.
+      # The page is written to docs/ by the build; take the four files it needs.
       - name: Collect the page
         run: |
           mkdir -p web
@@ -252,8 +252,7 @@ jobs:
           fi
 
   # Publishes the web build of master. This needs the Pages source of the repository
-  # to be set to "GitHub Actions"; the pages it deploys replace whatever is served
-  # from docs/ today.
+  # to be set to "GitHub Actions", which it is.
   pages:
     name: Deploy the web build
     needs: emscripten

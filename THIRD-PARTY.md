@@ -18,7 +18,7 @@ that carries an additional notice.
 | `Bitmap/*.bmp`, `Bitmap/*.png`, `Tracks/*.bin`, `StuntCarRacer.jpg`, `icon.png`, `icon48.png`, `icon256.png` | Graphics derived from, or in the style of, the Amiga/Atari ST game *Stunt Car Racer* (Digital Image Design / Ocean) | Not licensed by this project; shipped so the port can run the original data. |
 | `Reference only/StuntCarRacer.s` | Disassembly of the Amiga original | Reference material only. Not code, not licensed. |
 | `resource.h`, `StuntCarRacer.rc`, `StuntCarRacer.aps`, `StuntCarRacer.manifest`, `StuntCarRacer_2008.*`, `StuntCarRacer_2022.*` | Generated or maintained by Microsoft Visual Studio tooling, inherited from the 2012 upstream | Not relicensed; `resource.h` in particular is a Visual Studio-generated include. |
-| `docs/index.html`, `docs/index.js`, `docs/index.wasm`, `docs/index.wast`, `docs/index.data` | Emscripten build output committed for GitHub Pages | A build artifact of the licensed sources rather than a source file; the LGPL sources it was built from remain LGPL. |
+| `docs/index.*` (no longer committed) | The Emscripten build output, now built and published by the workflow | A build artifact of the licensed sources, carrying `Bitmap/`, `Sounds/`, `Tracks/` and the font inside `index.data`. |
 
 ## Covered by LGPL-3.0-or-later
 

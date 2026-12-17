@@ -80,12 +80,16 @@ emcmake cmake -S . -B build-emscripten -DSTUNT_PLATFORM=EMSCRIPTEN
 cmake --build build-emscripten
 ```
 
-The web build is written to `docs/index.html`. gl4es is expected at `../gl4es`;
+The web build is written to `docs/index.html`; the build creates that directory
+itself, and nothing is committed there. gl4es is expected at `../gl4es`;
 override this with `-DSTUNT_GL4ES_DIR=<path>`.
 
 You can play the Emscripten version, built using
 [gl4es](https://github.com/ptitSeb/gl4es) here:
 [Web version](http://ptitseb.github.io/stuntcarremake/)
+
+The published page is built by the workflow on master and deployed to GitHub
+Pages, so it is not a file of this repository.
 
 Some code (the OpenAL part) come from Forsaken/ProjectX port by chino.
 
