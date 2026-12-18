@@ -46,6 +46,8 @@ set_property(CACHE STUNT_PLATFORM PROPERTY STRINGS
     LINUX PANDORA PYRA ODROID ODROIDN1 CHIP EMSCRIPTEN WINDOWS MACOS)
 
 set(STUNT_LINUX_PLATFORMS LINUX PANDORA PYRA ODROID ODROIDN1 CHIP)
+# Targets whose libGL.so.1 is gl4es rather than a GLVND dispatch stub
+set(STUNT_GL4ES_PLATFORMS PANDORA PYRA ODROID ODROIDN1 CHIP)
 
 if(STUNT_PLATFORM STREQUAL "WINDOWS")
     if(NOT WIN32)
@@ -377,6 +379,13 @@ elseif(STUNT_PLATFORM STREQUAL "EMSCRIPTEN")
         RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/docs"
     )
 else()
+    # On the gl4es targets, libGL.so.1 is gl4es. CMake would otherwise prefer the
+    # GLVND split libraries, which bind the GL symbols to libOpenGL before libGL
+    # is reached, so gl4es is bypassed and nothing is drawn.
+    if(NOT DEFINED OpenGL_GL_PREFERENCE AND STUNT_PLATFORM IN_LIST STUNT_GL4ES_PLATFORMS)
+        set(OpenGL_GL_PREFERENCE "LEGACY")
+    endif()
+
     find_package(OpenGL REQUIRED)
     find_package(PkgConfig REQUIRED)
 

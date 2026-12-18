@@ -1,0 +1,12 @@
+=== qwen4_fast Local Endpoints ===
+OpenAI / Cline / Cursor Base URL : http://127.0.0.1:8093/v1
+Anthropic (/v1/messages) Base URL: http://127.0.0.1:8093
+API Key                          : local
+Model ID                         : qwen4-35b-a3b
+Context Window                   : 262,144 tokens
+
+VS Code Cline:
+  API Provider -> OpenAI Compatible
+  Base URL     -> http://127.0.0.1:8093/v1
+  API Key      -> local
+  Model ID     -> qwen4-35b-a3b
