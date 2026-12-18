@@ -2560,6 +2560,8 @@ bool process_events()
 					break;
 
 				case SDLK_END:
+                                        if (MenuKeyDown( keyPress, MENU_BACK ))
+                                                break;
 					lastInput |= KEY_P1_BRAKE;
 					break;
 
