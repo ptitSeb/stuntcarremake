@@ -2564,6 +2564,8 @@ bool process_events()
 					break;
 
 				case SDLK_PAGEDOWN:
+					if (MenuKeyDown( keyPress, MENU_CHOOSE ))
+						break;
 					lastInput |= KEY_P1_ACCEL;
 					break;
 #else
