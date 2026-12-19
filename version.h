@@ -18,6 +18,6 @@
 
 #define V_MAJOR 0
 #define V_MINOR 0
-#define V_PATCH 3
+#define V_PATCH 4
 
 #endif
