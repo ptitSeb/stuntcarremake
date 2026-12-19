@@ -64,11 +64,8 @@
 // Defines, constants, and global variables
 //-----------------------------------------------------------------------------
 
-#ifdef linux
-#define DEFAULT_FRAME_GAP	(6)		// 4 Used to limit frame rate.  Amiga StuntCarRacer uses value of 6 (called MIN.FRAMES)
-#else
-#define DEFAULT_FRAME_GAP	(4)
-#endif
+// Game logic runs every this many 50Hz ticks. Amiga StuntCarRacer uses 6 (called MIN.FRAMES).
+#define DEFAULT_FRAME_GAP	(6)
 
 #define	HEIGHT_ABOVE_ROAD	(100)
 
@@ -1027,9 +1024,11 @@ DWORD input = lastInput;	// take copy of user input
 D3DXMATRIX matRot, matTemp, matTrans, matView;
 
 #ifndef linux
-// crude 60fps cap method...
+// Crude cap method: keep the game logic at the 50Hz game tick rate, as the
+// SDL builds' paced main loop does. The frame loop still runs at the display
+// rate, but passes without a game tick are skipped.
 static float lastFrame = 0.0f;
-#define FPSMAX (1.0f/60.f)
+#define FPSMAX (1.0f/50.f)
 	lastFrame += fElapsedTime;
 	if (lastFrame < FPSMAX)
 		return;
