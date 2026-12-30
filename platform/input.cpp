@@ -12,8 +12,13 @@ extern bool bPaused;
 extern int wideScreen;
 
 // The key of a key event, and the modifier keys held
+#ifdef USE_SDL3
+static UINT KeyCode( const SDL_Event &event ) { return event.key.key; }
+static UINT KeyMod( const SDL_Event &event ) { return event.key.mod; }
+#else
 static UINT KeyCode( const SDL_Event &event ) { return event.key.keysym.sym; }
 static UINT KeyMod( const SDL_Event &event ) { return event.key.keysym.mod; }
+#endif
 
 bool process_events()
 {
@@ -59,11 +64,17 @@ bool process_events()
 		case SDL_KEYUP:
 			GameKeyUp( KeyCode( event ) );
 			break;
-#ifdef USE_SDL2
+#ifdef USE_SDL3
+		case SDL_EVENT_WINDOW_RESIZED:
+		case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
+			{
+#elif defined(USE_SDL2)
 		case SDL_WINDOWEVENT:
 			if( event.window.event == SDL_WINDOWEVENT_SIZE_CHANGED ||
 				event.window.event == SDL_WINDOWEVENT_RESIZED )
 			{
+#endif
+#ifdef USE_SDL2
 				int width = event.window.data1;
 				int height = event.window.data2;
 				PlatformKeepAspect( &width, &height, wideScreen != 0 );

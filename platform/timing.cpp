@@ -4,7 +4,7 @@
 
 Uint32 PlatformTicks()
 {
-	return SDL_GetTicks();
+	return static_cast<Uint32>(SDL_GetTicks());	// 64-bit in SDL 3; wraps as SDL 2's did
 }
 
 void PlatformDelay( Uint32 ms )

@@ -7,9 +7,11 @@ This is a port to Linux, macOS, OpenPandora and the web of Stunt Car Racer Remak
 ## What each build can do
 
 Apart from Windows, the builds use SDL for the window, keyboard and gamepads,
-either SDL2 or the older SDL 1.2. The macOS and web builds always use SDL2.
+either SDL2 or the older SDL 1.2. The web build always uses SDL2, and so does the
+macOS build unless it is built with SDL 3 (see Building).
 Linux uses SDL 1.2 unless it is built with `-DSTUNT_SDL2=ON` (see Building).
-This README calls the builds that use SDL2 "SDL2 builds".
+This README calls the builds that use SDL2 "SDL2 builds". Builds with SDL 3 can do
+the same.
 
 | | Windows | macOS | Linux, SDL2 | Linux, SDL 1.2 | Web |
 | --- | --- | --- | --- | --- | --- |
@@ -39,6 +41,8 @@ cmake --build build -j
 Useful options:
 
 - `STUNT_SDL2=ON` uses SDL2 instead of SDL 1.2 (default: SDL 1.2)
+- `STUNT_SDL3=ON` uses SDL 3 and SDL3_ttf instead (`libsdl3-dev` and
+  `libsdl3-ttf-dev` on Debian and Ubuntu)
 - `STUNT_GLES=ON` uses OpenGL ES instead of desktop OpenGL
 - `STUNT_32BIT=ON` builds a 32-bit executable
 - `-DCMAKE_BUILD_TYPE=Debug|Release|Profile` selects the build configuration
@@ -57,7 +61,8 @@ open build/StuntCarRacer.app
 ```
 
 This makes an app with the data files inside. It still needs the Homebrew
-libraries to run. It always uses SDL2. Tested on Apple Silicon.
+libraries to run. It uses SDL2; for SDL 3, `brew install sdl3 sdl3_ttf` and add
+`-DSTUNT_SDL3=ON`. Tested on Apple Silicon.
 
 Cmd+Return switches full screen on and off.
 

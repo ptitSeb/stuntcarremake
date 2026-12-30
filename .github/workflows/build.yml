@@ -126,6 +126,15 @@ jobs:
       - name: Check that it starts
         run: ./build/StuntCarRacer.app/Contents/MacOS/StuntCarRacer --ci-check | grep "Options are"
 
+      # Here because Homebrew has SDL 3; the Linux runners' Ubuntu doesn't yet
+      - name: Build with SDL 3 and check that it starts
+        run: |
+          brew install sdl3 sdl3_ttf
+          export PKG_CONFIG_PATH="$(brew --prefix openal-soft)/lib/pkgconfig"
+          cmake -S . -B build-sdl3 -DSTUNT_PLATFORM=MACOS -DSTUNT_SDL3=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-sdl3 -j "$(sysctl -n hw.ncpu)"
+          ./build-sdl3/StuntCarRacer.app/Contents/MacOS/StuntCarRacer --ci-check | grep "Options are"
+
   windows:
     name: Windows
     runs-on: windows-latest

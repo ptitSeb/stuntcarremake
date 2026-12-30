@@ -8,12 +8,20 @@ void PlatformUseDataFolder()
 {
 #ifdef __APPLE__
 	// in an app bundle, the base path is Contents/Resources
+#ifdef USE_SDL3
+	const char *basePath = SDL_GetBasePath();	// SDL 3 keeps this string; don't free it
+	if(basePath) {
+		chdir(basePath);
+		printf("chdir(\"%s\")\n", basePath);
+	}
+#else
 	char *basePath = SDL_GetBasePath();
 	if(basePath) {
 		chdir(basePath);
 		printf("chdir(\"%s\")\n", basePath);
 		SDL_free(basePath);
 	}
+#endif
 #else
 	// this is linux only, will not work on BSD
 	char buf[500];

@@ -28,7 +28,19 @@
 #include <stdio.h>
 #include <time.h>
 #include <string.h>
-#ifdef USE_SDL2
+#if defined(USE_SDL3)
+#define SDL_ENABLE_OLD_NAMES	// SDL 2 names for SDL 3 things, where only the name changed
+#if defined(__APPLE__) && defined(linux)
+// The game defines "linux" to mean "not Windows"; SDL 3 would take it as Linux
+#undef linux
+#include <SDL3/SDL.h>
+#include <SDL3_ttf/SDL_ttf.h>
+#define linux 1
+#else
+#include <SDL3/SDL.h>
+#include <SDL3_ttf/SDL_ttf.h>
+#endif
+#elif defined(USE_SDL2)
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_ttf.h>
 #else

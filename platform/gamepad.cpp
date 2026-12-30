@@ -22,13 +22,18 @@ static bool menuUsed[SDL_CONTROLLER_BUTTON_MAX];
 void GamepadInit()
 {
 	// Pads already connected are reported by SDL_CONTROLLERDEVICEADDED events
+#ifdef USE_SDL3
+	if( !SDL_InitSubSystem( SDL_INIT_GAMEPAD ) )
+#else
 	if( SDL_InitSubSystem( SDL_INIT_GAMECONTROLLER ) != 0 )
+#endif
 		printf( "No gamepad support: %s\n", SDL_GetError() );
 }
 
-static void OpenPad( int index )
+// SDL 2 opens a pad by its index, SDL 3 by its id
+static void OpenPad( int which )
 {
-	pad = SDL_GameControllerOpen( index );
+	pad = SDL_GameControllerOpen( which );
 	if( pad )
 		printf( "Gamepad: %s\n", SDL_GameControllerName( pad ) );
 }
@@ -38,8 +43,13 @@ static void PressKey( SDL_Keycode key )
 	SDL_Event event;
 	memset( &event, 0, sizeof(event) );
 	event.type = SDL_KEYDOWN;
+#ifdef USE_SDL3
+	event.key.down = true;
+	event.key.key = key;
+#else
 	event.key.state = SDL_PRESSED;
 	event.key.keysym.sym = key;
+#endif
 	SDL_PushEvent( &event );
 }
 
@@ -101,7 +111,11 @@ static void MenuStick( int value, MenuActionType negative, MenuActionType positi
 
 static bool ThisPad( SDL_JoystickID id )
 {
+#ifdef USE_SDL3
+	return pad && id == SDL_GetGamepadID( pad );
+#else
 	return pad && id == SDL_JoystickInstanceID( SDL_GameControllerGetJoystick( pad ) );
+#endif
 }
 
 void GamepadEvent( const SDL_Event &event, GameModeType gameMode, bool paused )
@@ -110,6 +124,46 @@ void GamepadEvent( const SDL_Event &event, GameModeType gameMode, bool paused )
 
 	switch( event.type )
 	{
+#ifdef USE_SDL3
+	case SDL_EVENT_GAMEPAD_ADDED:
+		if( !pad )
+			OpenPad( event.gdevice.which );
+		break;
+
+	case SDL_EVENT_GAMEPAD_REMOVED:
+		if( ThisPad( event.gdevice.which ) )
+		{
+			SDL_CloseGamepad( pad );
+			pad = NULL;
+			memset( menuUsed, 0, sizeof(menuUsed) );
+			pushedX = pushedY = 0;
+			// use another pad if there is one
+			int count = 0;
+			SDL_JoystickID *pads = SDL_GetGamepads( &count );
+			for( int i = 0; i < count && !pad; i++ )
+				OpenPad( pads[i] );
+			SDL_free( pads );
+		}
+		break;
+
+	case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+		MenuButton( event.gbutton.button, gameMode, paused );
+		break;
+
+	case SDL_EVENT_GAMEPAD_BUTTON_UP:
+		if( event.gbutton.button < SDL_CONTROLLER_BUTTON_MAX )
+			menuUsed[event.gbutton.button] = false;
+		break;
+
+	case SDL_EVENT_GAMEPAD_AXIS_MOTION:
+		if( !ThisPad( event.gaxis.which ) )
+			break;
+		if( event.gaxis.axis == SDL_CONTROLLER_AXIS_LEFTX )
+			MenuStick( event.gaxis.value, MENU_LEFT, MENU_RIGHT, &pushedX );
+		else if( event.gaxis.axis == SDL_CONTROLLER_AXIS_LEFTY )
+			MenuStick( event.gaxis.value, MENU_UP, MENU_DOWN, &pushedY );
+		break;
+#else
 	case SDL_CONTROLLERDEVICEADDED:
 		if( !pad )
 			OpenPad( event.cdevice.which );
@@ -146,6 +200,7 @@ void GamepadEvent( const SDL_Event &event, GameModeType gameMode, bool paused )
 		else if( event.caxis.axis == SDL_CONTROLLER_AXIS_LEFTY )
 			MenuStick( event.caxis.value, MENU_UP, MENU_DOWN, &pushedY );
 		break;
+#endif
 	}
 }
 

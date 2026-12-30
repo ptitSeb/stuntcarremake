@@ -16,7 +16,9 @@
 #ifdef linux
 
 #include "dx_linux.h"
-#ifdef USE_SDL2
+#if defined(USE_SDL3)
+// dx_linux.h has included SDL 3
+#elif defined(USE_SDL2)
 #include <SDL2/SDL.h>
 #else
 #include <SDL/SDL.h>

@@ -1,7 +1,8 @@
 #ifndef _PLATFORM_WINDOW_H_
 #define _PLATFORM_WINDOW_H_
 
-// The game's window and its OpenGL context, with SDL 2 or SDL 1.2.
+// The game's window and its OpenGL context, with SDL 1.2, SDL 2 (platform/window.cpp)
+// or SDL 3 (platform/window_sdl3.cpp).
 
 struct WindowOptions
 {

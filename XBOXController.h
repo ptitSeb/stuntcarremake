@@ -21,7 +21,9 @@
 
 // We need the Windows Header and the XInput Header
 #ifdef linux
-#ifdef USE_SDL2
+#if defined(USE_SDL3)
+#include "dx_linux.h"	// includes SDL 3 the way the game needs it
+#elif defined(USE_SDL2)
 #include <SDL2/SDL.h>
 #else
 #include <SDL/SDL.h>

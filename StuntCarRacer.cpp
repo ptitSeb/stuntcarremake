@@ -699,8 +699,13 @@ HRESULT CALLBACK OnResetDevice( IDirect3DDevice9 *pd3dDevice,
 // some helper functions....
 void CreateFonts()
 {
+#ifdef USE_SDL3
+	if(!TTF_WasInit() && !TTF_Init()) {
+		printf("TTF_Init: %s\n", SDL_GetError());
+#else
 	if(!TTF_WasInit() && TTF_Init()==-1) {
 		printf("TTF_Init: %s\n", TTF_GetError());
+#endif
 		exit(1);
 	}
 
@@ -2796,7 +2801,12 @@ int main(int argc, const char** argv)
 	sprintf(maintitle, "StuntCarRemake v%d.%02d.%02d", V_MAJOR, V_MINOR, V_PATCH);
 	printf("%s\n", maintitle);
 	PlatformUseDataFolder();	// cd into the folder with the game's data
-#ifdef USE_SDL2
+#ifdef USE_SDL3
+	if(!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_JOYSTICK)) {
+		printf("Could not initialise SDL3: %s\n", SDL_GetError());
+		exit(-1);
+	}
+#elif defined(USE_SDL2)
 	if(SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER | SDL_INIT_JOYSTICK)==-1) {
 		printf("Could not initialise SDL2: %s\n", SDL_GetError());
 		exit(-1);
