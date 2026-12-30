@@ -838,13 +838,23 @@ HRESULT IDirect3DVertexBuffer9::Release() {
 }
 
 
+#ifdef USE_SDL3
+static int BytesPerPixel(const SDL_Surface *surf) { return SDL_BYTESPERPIXEL(surf->format); }
+#else
+static int BytesPerPixel(const SDL_Surface *surf) { return surf->format->BytesPerPixel; }
+#endif
+
 CDXUTTextHelper::CDXUTTextHelper(TTF_Font* font, GLuint sprite, int size) : 
 	m_sprite(sprite), m_size(size), m_posx(0), m_posy(0)
 {
 	// set colors
 	m_forecol[0] = m_forecol[1] = m_forecol[2] = m_forecol[3] = 1.0f;
 	// setup texture
+#ifdef USE_SDL3
+	m_fontsize = TTF_GetFontHeight(font);
+#else
 	m_fontsize = TTF_FontHeight(font);
+#endif
 	glGenTextures(1, &m_texture);
 	glBindTexture(GL_TEXTURE_2D, m_texture);
 	glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
@@ -860,10 +870,18 @@ CDXUTTextHelper::CDXUTTextHelper(TTF_Font* font, GLuint sprite, int size) :
 	for(int i=0; i<16; i++) {
 		for(int j=0; j<16; j++) {
 			char text[2] = {(char)(i*16+j), 0};
+#ifdef USE_SDL3
+			// SDL3_ttf reads UTF-8, SDL2_ttf read Latin-1: write the same character in UTF-8
+			unsigned char c = static_cast<unsigned char>(text[0]);
+			char utf8[3] = { (char)c, 0, 0 };
+			if (c >= 0x80) { utf8[0] = (char)(0xC0 | (c >> 6)); utf8[1] = (char)(0x80 | (c & 0x3F)); }
+			SDL_Surface* surf = TTF_RenderText_Blended(font, utf8, 0, forecol);
+#else
 			SDL_Surface* surf = TTF_RenderText_Blended(font, text, forecol);
+#endif
 			if(surf) {
 				m_as[i*16+j] = surf->w;
-                                glPixelStorei(GL_UNPACK_ROW_LENGTH, surf->pitch / surf->format->BytesPerPixel);
+                                glPixelStorei(GL_UNPACK_ROW_LENGTH, surf->pitch / BytesPerPixel(surf));
 				glTexSubImage2D(GL_TEXTURE_2D, 0, j*m_fontsize, i*m_fontsize, surf->w, (surf->h>=m_fontsize)?m_fontsize-1:surf->h, GL_RGBA, GL_UNSIGNED_BYTE, surf->pixels);
 				SDL_FreeSurface(surf);
 			} else {

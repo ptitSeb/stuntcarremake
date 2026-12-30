@@ -70,6 +70,7 @@ else()
 endif()
 
 option(STUNT_SDL2 "Use SDL 2 instead of SDL 1.2" OFF)
+option(STUNT_SDL3 "Use SDL 3 (with SDL3_ttf) instead of SDL 1.2 or SDL 2" OFF)
 option(STUNT_GLES "Use OpenGL ES 1.x instead of desktop OpenGL" OFF)
 option(STUNT_32BIT "Build a 32-bit executable (non-Windows toolchains)" OFF)
 set(STUNT_GL4ES_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../gl4es" CACHE PATH "gl4es root directory for Emscripten builds")
@@ -78,6 +79,9 @@ set(STUNT_DXSDK_DIR "" CACHE PATH "Microsoft DirectX SDK (June 2010) root direct
 
 if(STUNT_PLATFORM STREQUAL "EMSCRIPTEN" OR STUNT_PLATFORM STREQUAL "MACOS")
     set(STUNT_SDL2 ON CACHE BOOL "Use SDL 2 instead of SDL 1.2" FORCE)
+endif()
+if(STUNT_SDL3 AND STUNT_PLATFORM MATCHES "^(WINDOWS|EMSCRIPTEN|PANDORA|CHIP)$")
+    message(FATAL_ERROR "STUNT_SDL3 is not for STUNT_PLATFORM=${STUNT_PLATFORM}")
 endif()
 
 set(STUNT_SOURCES
@@ -137,10 +141,18 @@ else()
         dx_linux.cpp
         sound_openal.cpp
         platform/gamepad.cpp
+        platform/input.cpp
+        platform/paths.cpp
+        platform/timing.cpp
+        $<IF:$<BOOL:${STUNT_SDL3}>,platform/window_sdl3.cpp,platform/window.cpp>
     )
     list(APPEND STUNT_HEADERS
         dx_linux.h
         platform/gamepad.h
+        platform/input.h
+        platform/paths.h
+        platform/timing.h
+        platform/window.h
     )
 endif()
 
@@ -151,8 +163,11 @@ elseif(STUNT_PLATFORM STREQUAL "MACOS")
     # StuntCarRacer.app, with the data files in Contents/Resources
     set(STUNT_BUNDLE_ID "io.github.ptitseb.stuntcarremake" CACHE STRING "macOS bundle identifier")
     enable_language(OBJCXX)
-    add_executable(stuntcarracer MACOSX_BUNDLE ${STUNT_SOURCES} ${STUNT_HEADERS}
-        platform/macos/window.mm platform/macos/window.h)
+    add_executable(stuntcarracer MACOSX_BUNDLE ${STUNT_SOURCES} ${STUNT_HEADERS})
+    if(NOT STUNT_SDL3)
+        # SDL 3 keeps the window's shape itself
+        target_sources(stuntcarracer PRIVATE platform/macos/window.mm platform/macos/window.h)
+    endif()
     target_link_libraries(stuntcarracer PRIVATE "-framework Cocoa")
     foreach(_stunt_dir Tracks Sounds Bitmap)
         file(GLOB _stunt_files CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/${_stunt_dir}/*")
@@ -246,7 +261,10 @@ elseif(STUNT_PLATFORM STREQUAL "MACOS")
 endif()
 
 if(NOT STUNT_PLATFORM STREQUAL "WINDOWS" AND NOT STUNT_PLATFORM STREQUAL "EMSCRIPTEN")
-    if(STUNT_SDL2)
+    if(STUNT_SDL3)
+        # USE_SDL2 means "SDL 2 or later": everything SDL 2 has, SDL 3 has too
+        list(APPEND STUNT_PLATFORM_DEFINITIONS USE_SDL2 USE_SDL3)
+    elseif(STUNT_SDL2)
         list(APPEND STUNT_PLATFORM_DEFINITIONS USE_SDL2)
     endif()
     if(STUNT_GLES)
@@ -389,7 +407,10 @@ else()
     find_package(OpenGL REQUIRED)
     find_package(PkgConfig REQUIRED)
 
-    if(STUNT_SDL2)
+    if(STUNT_SDL3)
+        pkg_check_modules(STUNT_SDL REQUIRED IMPORTED_TARGET sdl3)
+        pkg_check_modules(STUNT_SDL_TTF REQUIRED IMPORTED_TARGET sdl3-ttf)
+    elseif(STUNT_SDL2)
         pkg_check_modules(STUNT_SDL REQUIRED IMPORTED_TARGET sdl2)
         pkg_check_modules(STUNT_SDL_TTF REQUIRED IMPORTED_TARGET SDL2_ttf)
     else()
