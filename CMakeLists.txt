@@ -137,6 +137,7 @@ else()
         dx_linux.cpp
         sound_openal.cpp
         platform/gamepad.cpp
+        platform/input.cpp
         platform/paths.cpp
         platform/timing.cpp
         platform/window.cpp
@@ -144,6 +145,7 @@ else()
     list(APPEND STUNT_HEADERS
         dx_linux.h
         platform/gamepad.h
+        platform/input.h
         platform/paths.h
         platform/timing.h
         platform/window.h

@@ -43,6 +43,7 @@
 #include "render/smooth.h"
 #include "platform/gamepad.h"
 #ifdef linux
+#include "platform/input.h"
 #include "platform/paths.h"
 #include "platform/timing.h"
 #include "platform/window.h"
@@ -2409,243 +2410,206 @@ INT WINAPI WinMain( HINSTANCE, HINSTANCE, LPSTR, int )
 static void OnWindowResized( int width, int height );
 
 IDirect3DDevice9 pd3dDevice;
-bool process_events()
+
+// The game's side of platform/input.cpp's process_events()
+
+// A key pressed, after the French keyboard mapping
+void GameKeyDown( UINT key, bool repeat, bool alt )
 {
-    SDL_Event event;
-    while( SDL_PollEvent( &event ) ) {
-#ifdef USE_SDL2
-        GamepadEvent( event, GameMode, bPaused );
-#endif
-        switch( event.type ) {
-        case SDL_KEYDOWN:
-#ifdef __APPLE__
-			// Cmd+key is a shortcut, never a game key
-			if( event.key.keysym.mod & KMOD_GUI ) {
-				if( event.key.keysym.sym == SDLK_RETURN && !event.key.repeat )
-					PlatformToggleFullscreen();
-				break;
-			}
-#endif
-			keyPress = event.key.keysym.sym;
-			// some special cases for French keyboards
-			if((event.key.keysym.mod & KMOD_SHIFT) == 0)
-			switch(event.key.keysym.sym) {
-				case SDLK_AMPERSAND:	keyPress = SDLK_1; break;
-				case 233:				keyPress = SDLK_2; break;
-				case SDLK_QUOTEDBL:		keyPress = SDLK_3; break;
-				case SDLK_QUOTE:		keyPress = SDLK_4; break;
-				case SDLK_LEFTPAREN:	keyPress = SDLK_5; break;
-				case SDLK_MINUS:		keyPress = SDLK_6; break;
-				case 232:				keyPress = SDLK_7; break;
-				case SDLK_UNDERSCORE:	keyPress = SDLK_8; break;
-				case 231:				keyPress = SDLK_9; break;
-				case 224:				keyPress = SDLK_0; break;
-			}
-            switch( keyPress ) {
+	keyPress = key;
+	switch( keyPress ) {
 #if defined(DEBUG) || defined(_DEBUG)
-				case SDLK_F1:
-					bTestKey = !bTestKey;
-					break;
+	case SDLK_F1:
+		bTestKey = !bTestKey;
+		break;
 #endif
-				case SDLK_F2:
-					++bTrackDrawMode;
-					if (bTrackDrawMode > 1) bTrackDrawMode = 0;
-					DXUTReset3DEnvironment();
-					break;
+	case SDLK_F2:
+		++bTrackDrawMode;
+		if (bTrackDrawMode > 1) bTrackDrawMode = 0;
+		DXUTReset3DEnvironment();
+		break;
 
-				case SDLK_F4:
-					NextSceneryType();
-					SetSetting(SETTING_SCENERY, GetSceneryType());
-					break;
+	case SDLK_F4:
+		NextSceneryType();
+		SetSetting(SETTING_SCENERY, GetSceneryType());
+		break;
 
-				case SDLK_F5:
-					bShowStats = !bShowStats;
-					break;
+	case SDLK_F5:
+		bShowStats = !bShowStats;
+		break;
 
-				case SDLK_F6:
-					bPlayerPaused = !bPlayerPaused;
-					break;
+	case SDLK_F6:
+		bPlayerPaused = !bPlayerPaused;
+		break;
 
-				case SDLK_F7:
-					bOpponentPaused = !bOpponentPaused;
-					break;
+	case SDLK_F7:
+		bOpponentPaused = !bOpponentPaused;
+		break;
 
-				case SDLK_F9:
-					if (frameGap > 1) frameGap--;
-					break;
+	case SDLK_F9:
+		if (frameGap > 1) frameGap--;
+		break;
 
-				case SDLK_F10:
-					frameGap++;
-					break;
+	case SDLK_F10:
+		frameGap++;
+		break;
 
 #if defined(DEBUG) || defined(_DEBUG)
-				case SDLK_BACK:
-					bOutsideView = !bOutsideView;
-					break;
+	case SDLK_BACK:
+		bOutsideView = !bOutsideView;
+		break;
 #endif
-				case SDLK_m:
-					ShowTrackMenu();
-					break;
+	case SDLK_m:
+		ShowTrackMenu();
+		break;
 
 #ifdef SMOOTH_DRAWING
-				case SDLK_i:
-					ChangeGameSetting(SETTING_SMOOTH, !bSmoothDrawing);
-					smoothLabelEndTime = DXUTGetTime() + 2.0;
-					break;
+	case SDLK_i:
+		ChangeGameSetting(SETTING_SMOOTH, !bSmoothDrawing);
+		smoothLabelEndTime = DXUTGetTime() + 2.0;
+		break;
 #endif
 
-				case SDLK_r:
-#ifdef USE_SDL2
-					if (event.key.repeat) break;	// turn once only while the key is held
-#endif
-					if (GameMode == GAME_IN_PROGRESS) bReversePressed = TRUE;
-					break;
+	case SDLK_r:
+		if (repeat) break;	// turn once only while the key is held
+		if (GameMode == GAME_IN_PROGRESS) bReversePressed = TRUE;
+		break;
 
-				case SDLK_o:
-					bPaused = FALSE;
-					break;
+	case SDLK_o:
+		bPaused = FALSE;
+		break;
 
-				case SDLK_p:
-					bPaused = TRUE;
-					break;
+	case SDLK_p:
+		bPaused = TRUE;
+		break;
 
-				case SDLK_z:
-					bNewGame = TRUE;		// for testing to try stopping car positioning bug
-					break;
+	case SDLK_z:
+		bNewGame = TRUE;		// for testing to try stopping car positioning bug
+		break;
 
-				// controls for Car Behaviour, Player 1
-				case SDLK_LEFT:
-					MenuKeyDown( keyPress, MENU_LEFT );
-					lastInput |= KEY_P1_LEFT;
-					break;
+	// controls for Car Behaviour, Player 1
+	case SDLK_LEFT:
+		MenuKeyDown( keyPress, MENU_LEFT );
+		lastInput |= KEY_P1_LEFT;
+		break;
 
-				case SDLK_RIGHT:
-					MenuKeyDown( keyPress, MENU_RIGHT );
-					lastInput |= KEY_P1_RIGHT;
-					break;
+	case SDLK_RIGHT:
+		MenuKeyDown( keyPress, MENU_RIGHT );
+		lastInput |= KEY_P1_RIGHT;
+		break;
 
 #if defined(PANDORA) || defined(PYRA)
-				case SDLK_RCTRL:
-					lastInput |= KEY_P1_BOOST;
-					break;
+	case SDLK_RCTRL:
+		lastInput |= KEY_P1_BOOST;
+		break;
 
-				case SDLK_SPACE:
-					MenuKeyDown( keyPress, MENU_CHOOSE );
-					break;
+	case SDLK_SPACE:
+		MenuKeyDown( keyPress, MENU_CHOOSE );
+		break;
 
-				// the arrow keys are only for steering and the menus
-				case SDLK_UP:
-					MenuKeyDown( keyPress, MENU_UP );
-					break;
+	// the arrow keys are only for steering and the menus
+	case SDLK_UP:
+		MenuKeyDown( keyPress, MENU_UP );
+		break;
 
-				case SDLK_DOWN:
-					MenuKeyDown( keyPress, MENU_DOWN );
-					break;
+	case SDLK_DOWN:
+		MenuKeyDown( keyPress, MENU_DOWN );
+		break;
 
-				case SDLK_END:
-                                        if (MenuKeyDown( keyPress, MENU_BACK ))
-                                                break;
-					lastInput |= KEY_P1_BRAKE;
-					break;
-
-				case SDLK_PAGEDOWN:
-					if (MenuKeyDown( keyPress, MENU_CHOOSE ))
-						break;
-					lastInput |= KEY_P1_ACCEL;
-					break;
-#else
-				case SDLK_SPACE:
-					// no boost until it is pressed again, if it was for a menu
-					if (MenuKeyDown( keyPress, MENU_CHOOSE ))
-						break;
-					// fall through
-				case SDLK_RSHIFT:
-				case SDLK_LSHIFT:
-					lastInput |= KEY_P1_BOOST;
-					break;
-
-				case SDLK_DOWN:
-					MenuKeyDown( keyPress, MENU_DOWN );
-					lastInput |= KEY_P1_BRAKE;
-					break;
-
-				case SDLK_UP:
-					MenuKeyDown( keyPress, MENU_UP );
-					lastInput |= KEY_P1_ACCEL;
-					break;
-#endif
-
-				case SDLK_RETURN:
-				case SDLK_KP_ENTER:
-					if ((event.key.keysym.mod & KMOD_ALT) == 0)
-						MenuKeyDown( keyPress, MENU_CHOOSE );
-					break;
-
-				case SDLK_ESCAPE:
-					MenuKeyDown( keyPress, MENU_BACK );
-					break;
-				}
-            break;
-        case SDL_KEYUP:
-			keyPress = 0;
-			MenuKeyUp( event.key.keysym.sym );
-            switch( event.key.keysym.sym ) {
-				// controls for Car Behaviour, Player 1
-				case SDLK_LEFT:
-					lastInput &= ~KEY_P1_LEFT;
-					break;
-
-				case SDLK_RIGHT:
-					lastInput &= ~KEY_P1_RIGHT;
-					break;
-
-#if defined(PANDORA) || defined(PYRA)
-				case SDLK_RCTRL:
-#else
-				case SDLK_SPACE:
-				case SDLK_RSHIFT:
-				case SDLK_LSHIFT:
-#endif
-					lastInput &= ~KEY_P1_BOOST;
-					break;
-
-#if defined(PANDORA) || defined(PYRA)
-				case SDLK_END:
-#else
-				case SDLK_DOWN:
-#endif
-					lastInput &= ~KEY_P1_BRAKE;
-					break;
-
-#if defined(PANDORA) || defined(PYRA)
-				case SDLK_PAGEDOWN:
-#else
-				case SDLK_UP:
-#endif
-					lastInput &= ~KEY_P1_ACCEL;
-					break;
-				}
+	case SDLK_END:
+		if (MenuKeyDown( keyPress, MENU_BACK ))
 			break;
-#ifdef USE_SDL2
-        case SDL_WINDOWEVENT:
-            if( event.window.event == SDL_WINDOWEVENT_SIZE_CHANGED ||
-                event.window.event == SDL_WINDOWEVENT_RESIZED )
-            {
-                int width = event.window.data1;
-                int height = event.window.data2;
-                PlatformKeepAspect( &width, &height, wideScreen != 0 );
-                int drawable_width, drawable_height;
-                PlatformDrawableSize( &drawable_width, &drawable_height );
-                OnWindowResized( drawable_width, drawable_height );
-            }
-            break;
+		lastInput |= KEY_P1_BRAKE;
+		break;
+
+	case SDLK_PAGEDOWN:
+		if (MenuKeyDown( keyPress, MENU_CHOOSE ))
+			break;
+		lastInput |= KEY_P1_ACCEL;
+		break;
+#else
+	case SDLK_SPACE:
+		// no boost until it is pressed again, if it was for a menu
+		if (MenuKeyDown( keyPress, MENU_CHOOSE ))
+			break;
+		// fall through
+	case SDLK_RSHIFT:
+	case SDLK_LSHIFT:
+		lastInput |= KEY_P1_BOOST;
+		break;
+
+	case SDLK_DOWN:
+		MenuKeyDown( keyPress, MENU_DOWN );
+		lastInput |= KEY_P1_BRAKE;
+		break;
+
+	case SDLK_UP:
+		MenuKeyDown( keyPress, MENU_UP );
+		lastInput |= KEY_P1_ACCEL;
+		break;
 #endif
-        case SDL_QUIT:
-            return false;
-        }
-    }
-	return true;
+
+	case SDLK_RETURN:
+	case SDLK_KP_ENTER:
+		if (! alt)
+			MenuKeyDown( keyPress, MENU_CHOOSE );
+		break;
+
+	case SDLK_ESCAPE:
+		MenuKeyDown( keyPress, MENU_BACK );
+		break;
+	}
 }
+
+void GameKeyUp( UINT key )
+{
+	keyPress = 0;
+	MenuKeyUp( key );
+	switch( key ) {
+	// controls for Car Behaviour, Player 1
+	case SDLK_LEFT:
+		lastInput &= ~KEY_P1_LEFT;
+		break;
+
+	case SDLK_RIGHT:
+		lastInput &= ~KEY_P1_RIGHT;
+		break;
+
+#if defined(PANDORA) || defined(PYRA)
+	case SDLK_RCTRL:
+#else
+	case SDLK_SPACE:
+	case SDLK_RSHIFT:
+	case SDLK_LSHIFT:
+#endif
+		lastInput &= ~KEY_P1_BOOST;
+		break;
+
+#if defined(PANDORA) || defined(PYRA)
+	case SDLK_END:
+#else
+	case SDLK_DOWN:
+#endif
+		lastInput &= ~KEY_P1_BRAKE;
+		break;
+
+#if defined(PANDORA) || defined(PYRA)
+	case SDLK_PAGEDOWN:
+#else
+	case SDLK_UP:
+#endif
+		lastInput &= ~KEY_P1_ACCEL;
+		break;
+	}
+}
+
+#ifdef USE_SDL2
+// The window has a new size: the size in pixels to draw at
+void GameWindowResized( int drawable_width, int drawable_height )
+{
+	OnWindowResized( drawable_width, drawable_height );
+}
+#endif
 
 // Apply a new drawable size to the OpenGL viewport, 2D coordinate system and
 // 3D projection. This mirrors what OnResetDevice() does on Windows when the
