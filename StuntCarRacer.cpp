@@ -44,6 +44,7 @@
 #include "platform/gamepad.h"
 #ifdef linux
 #include "platform/paths.h"
+#include "platform/timing.h"
 #include "platform/window.h"
 #endif
 #ifndef linux
@@ -2716,7 +2717,7 @@ void em_main_loop()
 	int32_t timetowait = (1.0f/50.0f - (fTime-fLastTime))*1000;
 	//int32_t timetowait = (1.0f/60.0f - (fTime-fLastTime))*1000;
 	if (timetowait>0)
-		SDL_Delay(timetowait);
+		PlatformDelay(timetowait);
 
 	fLastTime = fTime;
 }
@@ -2751,7 +2752,7 @@ const double tickLength = 1000/50;
 static double period;			// between pictures
 static double pictureTime;		// time of this picture, in ms after *nextTick
 static long pictures;
-Uint32 passStart = SDL_GetTicks();
+Uint32 passStart = PlatformTicks();
 double now = static_cast<int32_t>(passStart - *nextTick);
 bool run = true;
 
@@ -2814,9 +2815,9 @@ bool run = true;
 	PlatformSwap();
 
 	// The swap doesn't always wait for the screen, e.g. when the window is hidden
-	double elapsed = SDL_GetTicks() - passStart;
+	double elapsed = PlatformTicks() - passStart;
 	if (elapsed < period / 2)
-		SDL_Delay( static_cast<Uint32>(period - elapsed) );
+		PlatformDelay( static_cast<Uint32>(period - elapsed) );
 
 	return run;
 }
@@ -2973,12 +2974,13 @@ int main(int argc, const char** argv)
 #else
 	bool run = true;
 	double fLastTime = DXUTGetTime();
-	Uint32 nextTick = SDL_GetTicks();
+	TickPacer pacer;
+	pacer.Start();
     while( run ) {
 #ifdef SMOOTH_DRAWING
 		if (SmoothDrawingWanted())
 		{
-			run = SmoothPass( &pd3dDevice, &nextTick );
+			run = SmoothPass( &pd3dDevice, &pacer.next );
 			fLastTime = DXUTGetTime();
 			continue;
 		}
@@ -2995,15 +2997,8 @@ int main(int argc, const char** argv)
         OnFrameRender( &pd3dDevice, fTime, fTime - fLastTime, NULL );
 		PlatformSwap();
 
-		// Each pass is one 50Hz game tick. Wait for a fixed deadline rather than
-		// using the length of the previous pass, which already includes its delay.
-		nextTick += 1000/50;
-		int32_t timetowait = static_cast<int32_t>(nextTick - SDL_GetTicks());
-		if (timetowait > 0)
-			SDL_Delay(timetowait);
-		else if (timetowait < -100)
-			nextTick = SDL_GetTicks();	// long stall: carry on from now, don't race to catch up
-
+		// Each pass is one 50Hz game tick
+		pacer.Wait();
 		fLastTime = fTime;
     }
 #endif
