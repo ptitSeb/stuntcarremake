@@ -4572,6 +4572,26 @@ void UpdateLapData (void)
 	}
 }
 
+/*	======================================================================================= */
+/*	Function:		PlayerSoundValues, PlayerEdgeSide										*/
+/*																							*/
+/*	Description:	For the hi-res sounds (audio/hires_audio.cpp). They only read			*/
+/*	======================================================================================= */
+
+// The engine's revs, the car's sideways speed, and whether the accelerator is down
+void PlayerSoundValues (long *revs, long *slide, bool *accelerator)
+{
+	*revs = engineRevs;
+	*slide = player_x_speed;
+	*accelerator = (accelerate != 0);
+}
+
+// The edge of the track that a wheel has just gone over: -1 left, 1 right, 0 neither
+long PlayerEdgeSide (void)
+{
+	return (which_side_byte == 0x80) ? -1 : (which_side_byte == 0x40) ? 1 : 0;
+}
+
 #ifdef NOT_USED
 /*	======================================================================================= */
 /*	Function:		RewindRecording,														*/

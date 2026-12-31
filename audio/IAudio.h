@@ -45,7 +45,12 @@ struct IAudio
 // The game's own samples, played with OpenAL
 IAudio *CreateClassicAudio( void );
 
-// The audio the game plays through. Set it before the first sound is loaded
+// New sounds, made while playing (not on the web). They share the classic audio's OpenAL device, so
+// Create fails unless that is open
+IAudio *CreateHiresAudio( void );
+
+// The audio the game plays through. Set the classic one before the first sound is loaded, as the
+// others don't keep the samples
 IAudio *GameAudio( void );
 void SetGameAudio( IAudio *audio );
 

@@ -1,7 +1,7 @@
 #ifndef _GAME_STATE_H_
 #define _GAME_STATE_H_
 
-// A read-only view of the game, for drawing it: the cars, the players' dashboards, the views on
+// A read-only view of the game, for drawing it and for its sounds: the cars, the players' dashboards, the views on
 // the window and the race. Values are in the game's own units, copied from its variables (only the
 // player's angles are turned into radians, as the drawing code always has). Reading it has no side
 // effects and can be done any number of times.
@@ -29,6 +29,8 @@ struct CarView
 	long id;							// a computer driver's name: 0 to 10 (opponentNames[]), or NO_OPPONENT
 	long piece;							// track piece the car is on
 	long lap;							// lapNumber[]
+	long forward_speed;					// player_z_speed, opponents_z_speed
+	bool accelerating;					// its engine is pushing it on
 };
 
 struct CameraView
@@ -54,6 +56,10 @@ struct DriverView
 	long front_left_below_road, front_right_below_road;	// for the cockpit's wheels
 	long rival_distance;				// as on the dashboard (CalculateOpponentsDistance)
 	bool rival_behind;					// the rival is behind
+	long revs;							// engineRevs: 0 to 4782
+	long slide;							// player_x_speed: the car's sideways speed
+	bool on_road;						// touching_road
+	int edge_side;						// the track edge a wheel has just gone over: -1 left, 1 right, 0 neither
 };
 
 enum ViewKind
@@ -84,6 +90,7 @@ struct RaceView
 	long track;							// LITTLE_RAMP to ROLLER_COASTER, or NO_TRACK
 	bool super_league;
 	bool paused;
+	float speed;						// how fast the game runs: 1 is normal (F9 and F10)
 	bool finished, won;
 	bool wrecked;						// the player's car is wrecked, which lost the race (--wreck)
 	long crane_prompt;					// CranePrompt: 1 the crane is about to drop the car, 2 when boost is pressed

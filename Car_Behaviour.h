@@ -90,6 +90,9 @@ extern void UpdateDamage (void);
 extern void ResetLapData (long car);
 extern void UpdateLapData (void);
 
+extern void PlayerSoundValues (long *revs, long *slide, bool *accelerator);
+extern long PlayerEdgeSide (void);
+
 #ifdef USE_AMIGA_RECORDING
 extern void RequestGameReplay (void);
 extern void RequestStoredReplay (void);
