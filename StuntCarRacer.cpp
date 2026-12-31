@@ -44,11 +44,15 @@
 #include "platform/gamepad.h"
 #ifdef linux
 #include "audio/IAudio.h"
+#include "platform/frame_stats.h"
 #include "platform/input.h"
 #include "platform/paths.h"
 #include "platform/timing.h"
 #include "platform/window.h"
 #include "render/IRenderer.h"
+#ifdef USE_GPU
+#include "render/gpu/gpu_device.h"
+#endif
 #endif
 #ifndef linux
 #include "XBOXController.h"
@@ -107,6 +111,7 @@ static bool bFrameMoved = FALSE;
 #define SMOOTH_DRAWING
 static bool bSmoothDrawing = FALSE;			// --smooth, or the I key while playing
 static bool bSmoothPicture = FALSE;			// drawing between steps now
+static bool bAlwaysSmooth = FALSE;			// the renderer draws between steps anyway (--renderer=hires)
 static double smoothLabelEndTime = 0.0;		// when to stop showing whether it is on
 #endif
 #ifdef USE_HIRES_AUDIO
@@ -1390,7 +1395,10 @@ void QuitGame( void )
 
 bool IsSettingUsed( SettingType setting )
 	{
-#ifndef SMOOTH_DRAWING
+#ifdef SMOOTH_DRAWING
+	// the hi-res picture is always smooth, and has only one scenery
+	if (bAlwaysSmooth && ((setting == SETTING_SMOOTH) || (setting == SETTING_SCENERY))) return false;
+#else
 	if (setting == SETTING_SMOOTH) return false;
 #endif
 #ifndef linux
@@ -1671,8 +1679,9 @@ void RenderText( double fTime )
 		txtHelper.DrawTextLine( DXUTGetFrameStats(true) );
 		txtHelper.DrawTextLine( DXUTGetDeviceStats() );
 #else
-		
-		txtHelper.DrawFormattedTextLine( L"fTime: %0.1f  sin(fTime): %0.4f", fTime, sin(fTime) );
+		txtHelper.DrawTextLine( FrameStatsRates() );
+		if (FrameStatsDisplay()[0])
+			txtHelper.DrawTextLine( FrameStatsDisplay() );
 #endif
 
 #if defined(DEBUG) || defined(_DEBUG)
@@ -2048,6 +2057,9 @@ static void FinishGameTick( double fTime )
 		case GAME_OVER:
 			break;
 		}
+#ifdef linux
+	FrameStatsTick();
+#endif
 }
 
 
@@ -2539,6 +2551,9 @@ void GameKeyDown( UINT key, bool repeat, bool alt )
 		break;
 
 	case SDLK_F4:
+#ifdef SMOOTH_DRAWING
+		if (bAlwaysSmooth) break;
+#endif
 		NextSceneryType();
 		SetSetting(SETTING_SCENERY, GetSceneryType());
 		break;
@@ -2574,6 +2589,7 @@ void GameKeyDown( UINT key, bool repeat, bool alt )
 
 #ifdef SMOOTH_DRAWING
 	case SDLK_i:
+		if (bAlwaysSmooth) break;
 		ChangeGameSetting(SETTING_SMOOTH, !bSmoothDrawing);
 		smoothLabelEndTime = DXUTGetTime() + 2.0;
 		break;
@@ -2805,7 +2821,7 @@ static int normalSwapInterval = 0;
 
 static bool SmoothDrawingWanted( void )
 {
-	return bSmoothDrawing && ((GameMode == GAME_IN_PROGRESS) || (GameMode == GAME_OVER));
+	return (bSmoothDrawing || bAlwaysSmooth) && ((GameMode == GAME_IN_PROGRESS) || (GameMode == GAME_OVER));
 }
 
 static void EndSmoothPasses( void )
@@ -2869,6 +2885,7 @@ bool run = true;
 		bSmoothPicture = SmoothDrawingWanted();		// if not, finish with a normal pass
 		OnFrameMove( pd3dDevice, fTime, static_cast<float>(tickLength / 1000), NULL );
 		SmoothTick();
+		RecordGameStep( bFrameMoved, INITIALISE_PLAYER || bNewGame );
 		if (bSmoothPicture)
 		{
 			FinishGameTick( fTime );
@@ -2942,6 +2959,7 @@ int main(int argc, const char** argv)
 	int customWidth = 0;
 	int customHeight = 0;
 	float customScale = 0.0f;
+	const char *rendererName = "classic";
 
 	for (int i=1; i<argc; i++) {
 		if(!strcmp(argv[i], "--wreck"))
@@ -2954,6 +2972,8 @@ int main(int argc, const char** argv)
 		else if(!strcmp(argv[i], "--audio=classic"))
 			bHiresSounds = false;
 #endif
+		else if(!strncmp(argv[i], "--renderer=", 11))
+			rendererName = argv[i] + 11;
 		else if(!strcmp(argv[i], "-f"))
 			fullscreen = 1;
 		else if(!strcmp(argv[i], "--fullscreen"))
@@ -2996,6 +3016,19 @@ int main(int argc, const char** argv)
 		}
 		else givehelp = 1;
 	}
+	if(!strcmp(rendererName, "hires")) {
+#ifdef USE_GPU
+		if(!GpuAvailable()) {
+			printf("No GPU driver for the hi-res picture (Metal or Vulkan), using the classic one\n");
+			rendererName = "classic";
+		}
+#else
+		printf("This build doesn't have the hi-res picture (it needs SDL 3), using the classic one\n");
+		rendererName = "classic";
+#endif
+	}
+	renderer = CreateRenderer( rendererName );
+	if(!renderer) givehelp = 1;
 	if(givehelp) {
 		printf("Unrecognized parameter.\nOptions are:\n");
 		printf("\t-f|--fullscreen\t\tUse fullscreen\n");
@@ -3007,13 +3040,19 @@ int main(int argc, const char** argv)
 #ifdef USE_HIRES_AUDIO
 		printf("\t--audio=classic|hires\tThe original sounds, or new ones made while playing\n");
 #endif
+#ifdef USE_GPU
+		printf("\t--renderer=classic|hires\tThe original picture, or a new one drawn by the GPU\n");
+#endif
 		printf("\t-w|--width <pixels>\tSet window width (e.g., 640, 800, 1280)\n");
 		printf("\t-h|--height <pixels>\tSet window height (e.g., 480, 600, 720)\n");
 		printf("\t-s|--scale <factor>\tSet scale factor (e.g., 1.0, 1.5, 2.0)\n");
 		exit(0);
 	}
 
-	WindowOptions windowOptions = { fullscreen, desktop, nomsaa, customWidth, customHeight, customScale };
+#ifdef SMOOTH_DRAWING
+	bAlwaysSmooth = renderer->WantsSmoothPasses();
+#endif
+	WindowOptions windowOptions = { fullscreen, desktop, nomsaa, customWidth, customHeight, customScale, renderer->UsesOpenGL() };
 	int screenW, screenH;
 	PlatformCreateWindow( maintitle, windowOptions, &screenW, &screenH );
 	// Choose the logical layout from the window aspect ratio. The Windows build
@@ -3046,7 +3085,6 @@ int main(int argc, const char** argv)
 	if (GetSetting(SETTING_VOLUME) != GetSettingMaximum(SETTING_VOLUME))
 		sound_set_level(GetSetting(SETTING_VOLUME));
 
-	renderer = CreateClassicRenderer();
 	renderer->Create();
 
 	if (!InitialiseData()) {
@@ -3087,6 +3125,7 @@ int main(int argc, const char** argv)
 #ifdef SMOOTH_DRAWING
 		SmoothTick();
 #endif
+		RecordGameStep( bFrameMoved, INITIALISE_PLAYER || bNewGame );
 		renderer->DrawFrame( CurrentGameState(), 1.0 );
 		FinishGameTick( DXUTGetTime() );
 		PlatformSwap();

@@ -6,11 +6,14 @@
 #include "StuntCarRacer.h"	// BASE_WIDTH_WIDESCREEN, BASE_HEIGHT
 #include "stb_image.h"
 #include "platform/window.h"
+#include "platform/frame_stats.h"
 
 int GL_MSAA = 0;
 
 static SDL_Window *window = NULL;
+static SDL_Window *glWindow = NULL;	// where the OpenGL context is: the window, or a hidden one
 static SDL_GLContext context = NULL;
+static int gpuSwapInterval = 0;		// the swap interval, when the window isn't OpenGL's
 static int lastWidth, lastHeight;	// the window size the last resize event gave
 
 static void SetAspect( bool wide )
@@ -35,7 +38,7 @@ void PlatformCreateWindow( const char *title, const WindowOptions &options, int 
 		GL_MSAA = 1;
 	}
 
-	SDL_WindowFlags flags = SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE;
+	SDL_WindowFlags flags = (options.opengl ? SDL_WINDOW_OPENGL : 0) | SDL_WINDOW_RESIZABLE;
 #ifdef __APPLE__
 	flags |= SDL_WINDOW_HIGH_PIXEL_DENSITY;	// draw at full Retina resolution
 #endif
@@ -90,7 +93,21 @@ void PlatformCreateWindow( const char *title, const WindowOptions &options, int 
 		printf( "Couldn't create Window (%dx%d): %s\n", screenW, screenH, SDL_GetError() );
 		exit( -2 );
 	}
-	context = SDL_GL_CreateContext( window );
+	glWindow = window;
+	if( !options.opengl ) {
+		glWindow = SDL_CreateWindow( "OpenGL", 16, 16, SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN );
+		if( glWindow == NULL ) {
+			SDL_GL_SetAttribute( SDL_GL_DEPTH_SIZE, 16 );
+			SDL_GL_SetAttribute( SDL_GL_MULTISAMPLEBUFFERS, 0 );
+			SDL_GL_SetAttribute( SDL_GL_MULTISAMPLESAMPLES, 0 );
+			glWindow = SDL_CreateWindow( "OpenGL", 16, 16, SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN );
+		}
+		if( glWindow == NULL ) {
+			printf( "Couldn't create the OpenGL window: %s\n", SDL_GetError() );
+			exit( -2 );
+		}
+	}
+	context = SDL_GL_CreateContext( glWindow );
 	if( context == NULL ) {
 		printf( "Couldn't create OpenGL Context: %s\n", SDL_GetError() );
 		exit( -3 );
@@ -135,7 +152,19 @@ void PlatformDrawableSize( int *width, int *height )
 
 void PlatformSwap()
 {
-	SDL_GL_SwapWindow( window );
+	if( glWindow == window )
+		SDL_GL_SwapWindow( window );
+	FrameStatsPicture();
+}
+
+SDL_Window *PlatformGPUWindow()
+{
+	return (glWindow == window) ? NULL : window;
+}
+
+bool PlatformIsGameWindow( SDL_WindowID windowID )
+{
+	return windowID == SDL_GetWindowID( window );
 }
 
 bool PlatformIsFullscreen()
@@ -200,8 +229,15 @@ double PlatformRefreshPeriod()
 	return 1000.0 / 60;
 }
 
+const char *PlatformDisplayName()
+{
+	return SDL_GetDisplayName( SDL_GetDisplayForWindow( window ) );
+}
+
 int PlatformGetSwapInterval()
 {
+	if( glWindow != window )
+		return gpuSwapInterval;
 	int interval = 0;
 	SDL_GL_GetSwapInterval( &interval );
 	return interval;
@@ -209,7 +245,10 @@ int PlatformGetSwapInterval()
 
 void PlatformSetSwapInterval( int interval )
 {
-	SDL_GL_SetSwapInterval( interval );
+	if( glWindow != window )
+		gpuSwapInterval = interval;
+	else
+		SDL_GL_SetSwapInterval( interval );
 }
 
 #ifdef __APPLE__

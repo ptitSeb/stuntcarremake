@@ -21,10 +21,24 @@ struct IRenderer
 	// How many views it can draw at once. Nothing asks yet: it is for split screen
 	virtual int MaxViews( void ) { return 1; }
 
+	// Draws between the physics steps whether or not smooth drawing is on
+	virtual bool WantsSmoothPasses( void ) { return false; }
+
+	// Draws with OpenGL, on the game's window (WindowOptions in platform/window.h). Asked before Create
+	virtual bool UsesOpenGL( void ) { return true; }
+
 	virtual ~IRenderer() {}
 };
 
 // The original picture
 IRenderer *CreateClassicRenderer( void );
+
+#ifdef USE_GPU
+// The hi-res picture, on SDL 3's GPU API (render/gpu/)
+IRenderer *CreateGpuRenderer( void );
+#endif
+
+// "classic" or "hires" (--renderer). NULL for another name, or one this build doesn't have
+IRenderer *CreateRenderer( const char *name );
 
 #endif	/* _IRENDERER_H_ */

@@ -11,7 +11,7 @@ either SDL2 or the older SDL 1.2. The web build always uses SDL2, and so does th
 macOS build unless it is built with SDL 3 (see Building).
 Linux uses SDL 1.2 unless it is built with `-DSTUNT_SDL2=ON` (see Building).
 This README calls the builds that use SDL2 "SDL2 builds". Builds with SDL 3 can do
-the same.
+the same, and also have the hi-res picture (see below).
 
 | | Windows | macOS | Linux, SDL2 | Linux, SDL 1.2 | Web |
 | --- | --- | --- | --- | --- | --- |
@@ -44,6 +44,7 @@ Useful options:
 - `STUNT_SDL2=ON` uses SDL2 instead of SDL 1.2 (default: SDL 1.2)
 - `STUNT_SDL3=ON` uses SDL 3 and SDL3_ttf instead (`libsdl3-dev` and
   `libsdl3-ttf-dev` on Debian and Ubuntu)
+- `STUNT_GPU=OFF` leaves the hi-res picture out of an SDL 3 build
 - `STUNT_GLES=ON` uses OpenGL ES instead of desktop OpenGL
 - `STUNT_32BIT=ON` builds a 32-bit executable
 - `-DCMAKE_BUILD_TYPE=Debug|Release|Profile` selects the build configuration
@@ -66,6 +67,12 @@ libraries to run. It uses SDL2; for SDL 3, `brew install sdl3 sdl3_ttf` and add
 `-DSTUNT_SDL3=ON`. Tested on Apple Silicon.
 
 Cmd+Return switches full screen on and off.
+
+### Shaders
+
+Only needed after changing a file in `shaders/`, which the hi-res picture uses:
+`tools/build_shaders.sh` compiles them into `render/gpu/shaders_generated.h`. It
+needs glslang, spirv-cross and xxd.
 
 ### Windows (Visual Studio)
 
@@ -130,6 +137,7 @@ On Windows, macOS, Linux and the web:
 - M goes back to the track menu
 - Esc opens the paused menu
 - I switches smooth drawing on and off (macOS and Linux SDL2 builds, see below)
+- F5 shows the frame rate
 - Cmd+Return switches full screen on and off (macOS)
 
 In the menus, the up and down arrows move and Enter or Space chooses. Left and right
@@ -175,6 +183,27 @@ physics steps, so the picture is about one step (roughly 120 ms) behind the
 game. The physics and the 50 Hz game tick are not changed. It is off by
 default: switch it on on the settings page, start the game with `--smooth`, or press I
 while playing.
+
+## Hi-res picture
+
+The macOS and Linux builds with SDL 3 have a second way of drawing the game, on the
+GPU with Metal or Vulkan: a sky with clouds and mountains, grass, asphalt with rubber
+where the cars drive, and shadows. The cockpit and the shape of the cars are the classic
+ones. The game itself is the same. Start it with:
+
+```sh
+build/stuntcarracer --renderer=hires
+```
+
+or, on macOS:
+
+```sh
+open build/StuntCarRacer.app --args --renderer=hires
+```
+
+During a race it always draws at the screen's refresh rate, as smooth drawing does, and
+it has only one scenery, so I, F4 and those two settings are not used. The classic picture is the default,
+and is used if there is no driver for Metal or Vulkan.
 
 ## Hi-res sounds
 
