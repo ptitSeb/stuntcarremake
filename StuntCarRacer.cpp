@@ -104,7 +104,7 @@ static bool bFrameMoved = FALSE;
 #if defined(USE_SDL2) && !defined(__EMSCRIPTEN__)
 #define SMOOTH_DRAWING
 static bool bSmoothDrawing = FALSE;			// --smooth, or the I key while playing
-static bool bSmoothPicture = FALSE;			// drawing between steps now, so FinishGameTick does the game logic
+static bool bSmoothPicture = FALSE;			// drawing between steps now
 static double smoothLabelEndTime = 0.0;		// when to stop showing whether it is on
 #endif
 static bool bReversePressed = FALSE;	// R key pressed (SDL) or chosen from a menu, remembered until the next game step
@@ -1500,7 +1500,6 @@ static void DrawMenuRows( CDXUTTextHelper &txtHelper, int x, int y, int lineHeig
 
 static void HandleTrackMenu( CDXUTTextHelper &txtHelper )
 	{
-	const UINT firstMenuOption = FIRSTMENU, lastMenuOption = FIRSTMENU + NUM_TRACKS - 1;
 	float textScale = GetTextScale();
 	const int x = static_cast<int>((2+(wideScreen?10:0)) * textScale);
 	txtHelper.SetInsertionPos( x, static_cast<int>(15*7*textScale) );
@@ -1515,10 +1514,6 @@ static void HandleTrackMenu( CDXUTTextHelper &txtHelper )
 	if (page == MENU_SETTINGS)
 		{
 		txtHelper.DrawTextLine( L"Up and down to move, left and right to change, Escape to go back" );
-
-		// The keys for tracks are for the other pages. The letters and numbers aren't used here
-		if (((keyPress >= firstMenuOption) && (keyPress <= lastMenuOption)) || (keyPress == LEAGUEMENU) || (keyPress == STARTMENU))
-			keyPress = '\0';
 		return;
 		}
 	if (page == MENU_MAIN)
@@ -1526,6 +1521,21 @@ static void HandleTrackMenu( CDXUTTextHelper &txtHelper )
 	else
 		txtHelper.DrawTextLine( L"Arrow keys to move, Enter or Space to choose, Escape to go back" );
 	txtHelper.DrawTextLine( L"Or '1' to '8', then 'S' to select.  'L' to switch Super League On/Off" );
+	}
+
+
+// The track menu's letters and numbers. Not drawing: called from FinishGameTick
+static void TrackMenuKeys( void )
+	{
+	const UINT firstMenuOption = FIRSTMENU, lastMenuOption = FIRSTMENU + NUM_TRACKS - 1;
+
+	if (GetMenuPage() == MENU_SETTINGS)
+		{
+		// The keys for tracks are for the other pages. The letters and numbers aren't used here
+		if (((keyPress >= firstMenuOption) && (keyPress <= lastMenuOption)) || (keyPress == LEAGUEMENU) || (keyPress == STARTMENU))
+			keyPress = '\0';
+		return;
+		}
 
 	if ((keyPress >= firstMenuOption) && (keyPress <= lastMenuOption))
 		{
@@ -1546,8 +1556,6 @@ static void HandleTrackMenu( CDXUTTextHelper &txtHelper )
 		ShowTrackPreview();
 		keyPress = '\0';
 		}
-
-	return;
 	}
 
 
@@ -1578,14 +1586,17 @@ static void HandleTrackPreview( CDXUTTextHelper &txtHelper )
 	#endif
 	txtHelper.DrawTextLine( L"  R = Point car in opposite direction, P = Pause, O = Unpause" );
 	txtHelper.DrawTextLine( L"  M = Back to track menu, Escape = Pause menu" );
+	}
 
+
+// The track preview's key. Not drawing: called from FinishGameTick
+static void TrackPreviewKeys( void )
+	{
 	if (keyPress == STARTMENU)
 		{
 		StartRace();
 		keyPress = '\0';
 		}
-
-	return;
 	}
 
 
@@ -1737,12 +1748,7 @@ void RenderText( double fTime )
 
 				txtHelperLarge.Begin();
 
-				double currentTime = DXUTGetTime(), diffTime;
-#ifdef SMOOTH_DRAWING
-				if (!bSmoothPicture)
-#endif
-					CheckRaceEnd( currentTime );
-				diffTime = currentTime - gameEndTime;
+				double diffTime = DXUTGetTime() - gameEndTime;
 
 				if (cranePrompt)
 				{
@@ -1750,7 +1756,7 @@ void RenderText( double fTime )
 					txtHelperLarge.SetForegroundColor( D3DXCOLOR( 1.0f, 1.0f, 1.0f, 1.0f ) );
 					txtHelperLarge.DrawTextLine( (cranePrompt == 1) ? L"DROP START" : L"PRESS BOOST" );
 				}
-				else if (GetMenuPage() != MENU_NONE)	// paused, or CheckRaceEnd has just ended the game
+				else if (menuOpen)	// paused, or the game is over
 				{
 					const int x = static_cast<int>((215+(wideScreen?80:0)) * textScale), lineHeight = static_cast<int>(25*textScale);
 					const int shadow = static_cast<int>(textScale + 0.5f);
@@ -1991,21 +1997,43 @@ static void EndSmoothDrawing( IDirect3DDevice9 *pd3dDevice )
 	viewpoint1_y_angle = smooth_y_angle;
 	viewpoint1_z_angle = smooth_z_angle;
 }
+#endif
 
-// Game logic that is otherwise done while drawing. It must run exactly once per game tick:
-// the dust sound, for one, uses the same random numbers as the opponent.
+
+//--------------------------------------------------------------------------------------
+// The rest of a game tick, after OnFrameMove and the tick's picture, so that drawing only
+// reads the game. (With smooth drawing it comes before the picture: see SmoothPass.) It must
+// run exactly once per game tick: the dust sound, for one, uses the same random numbers as
+// the opponent.
+//--------------------------------------------------------------------------------------
 static void FinishGameTick( double fTime )
 {
-	if (GameMode == GAME_IN_PROGRESS)
-	{
-		DrawOtherGraphics();
-		if (bFrameMoved) UpdateDamage();
-		UpdateLapData();
-	}
-	CheckRaceEnd( fTime );
-	bMoveFlames = TRUE;
+	switch (GameMode)
+		{
+		case TRACK_MENU:
+			TrackMenuKeys();
+			break;
+
+		case TRACK_PREVIEW:
+			TrackPreviewKeys();
+			break;
+
+		case GAME_IN_PROGRESS:
+			DrawOtherGraphics();	// plays the sounds of sparks and dust; nothing is drawn
+
+			//jsr	display.speed.bar
+			if (bFrameMoved) UpdateDamage();
+
+			UpdateLapData();
+			//jsr	display.opponents.distance
+
+			CheckRaceEnd( fTime );
+			break;
+
+		case GAME_OVER:
+			break;
+		}
 }
-#endif
 
 
 //--------------------------------------------------------------------------------------
@@ -2075,25 +2103,17 @@ HRESULT hr;
 
 #ifdef SMOOTH_DRAWING
 		EndSmoothDrawing(pd3dDevice);
-
-		if ((GameMode == GAME_IN_PROGRESS) && !bSmoothPicture)
-#else
-		if (GameMode == GAME_IN_PROGRESS)
 #endif
-		{
-			DrawOtherGraphics();
-
-			//jsr	display.speed.bar
-			if (bFrameMoved) UpdateDamage();
-
-			UpdateLapData();
-			//jsr	display.opponents.distance
-		}
 
 		RenderText( fTime );
 
 		// End the scene
 		pd3dDevice->EndScene();
+
+#ifndef linux
+		// DXUT calls this once per game tick, after OnFrameMove
+		FinishGameTick( DXUTGetTime() );
+#endif
 	}
 }
 
@@ -2681,6 +2701,7 @@ void em_main_loop()
 	process_events();	// no quit...
 	OnFrameMove( &pd3dDevice, fTime, fTime - fLastTime, NULL );
 	OnFrameRender( &pd3dDevice, fTime, fTime - fLastTime, NULL );
+	FinishGameTick( DXUTGetTime() );
 	PlatformSwap();
 
 	int32_t timetowait = (1.0f/50.0f - (fTime-fLastTime))*1000;
@@ -2767,7 +2788,10 @@ bool run = true;
 		OnFrameMove( pd3dDevice, fTime, static_cast<float>(tickLength / 1000), NULL );
 		SmoothTick();
 		if (bSmoothPicture)
+		{
 			FinishGameTick( fTime );
+			bMoveFlames = TRUE;
+		}
 
 		*nextTick += static_cast<Uint32>(tickLength);
 		pictureTime -= tickLength;
@@ -2779,6 +2803,8 @@ bool run = true;
 
 	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 	OnFrameRender( pd3dDevice, DXUTGetTime(), static_cast<float>(period / 1000), NULL );
+	if (!bSmoothPicture)
+		FinishGameTick( DXUTGetTime() );	// the last tick was a normal one
 	bSmoothPicture = FALSE;
 	bMoveFlames = FALSE;	// until the next tick
 	PlatformSwap();
@@ -2968,7 +2994,8 @@ int main(int argc, const char** argv)
 #ifdef SMOOTH_DRAWING
 		SmoothTick();
 #endif
-        OnFrameRender( &pd3dDevice, fTime, fTime - fLastTime, NULL );
+		OnFrameRender( &pd3dDevice, fTime, fTime - fLastTime, NULL );
+		FinishGameTick( DXUTGetTime() );
 		PlatformSwap();
 
 		// Each pass is one 50Hz game tick
