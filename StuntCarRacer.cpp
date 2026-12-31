@@ -3018,7 +3018,7 @@ int main(int argc, const char** argv)
 		exit(0);
 	}
 
-	WindowOptions windowOptions = { fullscreen, desktop, nomsaa, customWidth, customHeight, customScale };
+	WindowOptions windowOptions = { fullscreen, desktop, nomsaa, customWidth, customHeight, customScale, true };
 	int screenW, screenH;
 	PlatformCreateWindow( maintitle, windowOptions, &screenW, &screenH );
 	// Choose the logical layout from the window aspect ratio. The Windows build

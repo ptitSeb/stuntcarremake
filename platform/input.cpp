@@ -67,6 +67,8 @@ bool process_events()
 #ifdef USE_SDL3
 		case SDL_EVENT_WINDOW_RESIZED:
 		case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
+			if( !PlatformIsGameWindow( event.window.windowID ) )
+				break;		// the hidden one (platform/window_sdl3.cpp)
 			{
 #elif defined(USE_SDL2)
 		case SDL_WINDOWEVENT:
