@@ -69,6 +69,7 @@ static const struct
 	{L"Damage wrecks the car", SETTING_WRECK},
 	{L"Crane", SETTING_CRANE},
 	{L"Scenery", SETTING_SCENERY},
+	{L"Sounds", SETTING_SOUNDS},
 	{L"Sound volume", SETTING_VOLUME}
 };
 
@@ -199,7 +200,9 @@ bool GetMenuValue (long row, WCHAR *text)
 		return false;
 
 	const long value = GetGameSetting(setting);
-	if (GetSettingMaximum(setting) == 1)
+	if (setting == SETTING_SOUNDS)
+		StringCchPrintf( text, MAX_MENU_TEXT, L"< %ls >", value ? L"Hi-res" : L"Classic" );
+	else if (GetSettingMaximum(setting) == 1)
 		StringCchPrintf( text, MAX_MENU_TEXT, L"< %ls >", value ? L"On" : L"Off" );
 	else
 		StringCchPrintf( text, MAX_MENU_TEXT, L"< %ld >", value );

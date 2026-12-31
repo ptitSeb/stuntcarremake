@@ -109,6 +109,10 @@ static bool bSmoothDrawing = FALSE;			// --smooth, or the I key while playing
 static bool bSmoothPicture = FALSE;			// drawing between steps now
 static double smoothLabelEndTime = 0.0;		// when to stop showing whether it is on
 #endif
+#ifdef USE_HIRES_AUDIO
+static bool bHiresSounds = FALSE;			// --audio=hires, or the settings page
+static void ChooseAudio( bool hires );
+#endif
 static bool bReversePressed = FALSE;	// R key pressed (SDL) or chosen from a menu, remembered until the next game step
 
 bool bShowStats = FALSE;
@@ -1392,6 +1396,9 @@ bool IsSettingUsed( SettingType setting )
 #ifndef linux
 	if (setting == SETTING_VOLUME) return false;
 #endif
+#ifndef USE_HIRES_AUDIO
+	if (setting == SETTING_SOUNDS) return false;
+#endif
 	return true;
 	}
 
@@ -1405,6 +1412,9 @@ long GetGameSetting( SettingType setting )
 		case SETTING_WRECK:		return bWreckEndsRace;
 		case SETTING_CRANE:		return bCrane;
 		case SETTING_SCENERY:	return GetSceneryType();
+#ifdef USE_HIRES_AUDIO
+		case SETTING_SOUNDS:	return bHiresSounds;
+#endif
 		default:				return GetSetting(setting);
 		}
 	}
@@ -1422,6 +1432,9 @@ static void UseSetting( SettingType setting, long value )
 #ifdef linux
 		case SETTING_VOLUME:	sound_set_level(value); break;
 #endif
+#ifdef USE_HIRES_AUDIO
+		case SETTING_SOUNDS:	ChooseAudio(value != 0); break;
+#endif
 		case SETTING_SUPER_LEAGUE:	bSuperLeague = (value != 0); break;
 		default:				break;
 		}
@@ -1432,8 +1445,8 @@ void ChangeGameSetting( SettingType setting, long value )
 	SetSetting(setting, value);
 	UseSetting(setting, value);
 
-	if ((setting == SETTING_VOLUME) && HitCarSoundBuffer)
-		HitCarSoundBuffer->Play(0, 0, 0);	// to hear the new volume
+	if (((setting == SETTING_VOLUME) || (setting == SETTING_SOUNDS)) && HitCarSoundBuffer)
+		HitCarSoundBuffer->Play(0, 0, 0);	// to hear the new volume or sounds
 	}
 
 // When the game starts. The sound isn't ready yet, so main sets the volume
@@ -2436,6 +2449,38 @@ INT WINAPI WinMain( HINSTANCE, HINSTANCE, LPSTR, int )
 
 void OnWindowResized( int width, int height );
 static IRenderer *renderer = NULL;	// what draws the game
+static IAudio *classicAudio = NULL;	// has the samples, and OpenAL's device for both
+
+#ifdef USE_HIRES_AUDIO
+// Plays through the classic sounds or the new ones. The new ones only exist while they are used
+static void ChooseAudio( bool hires )
+{
+	static IAudio *hiresAudio = NULL;
+
+	if (!classicAudio)		// the sound isn't ready yet: main does this again when it is
+	{
+		bHiresSounds = hires;
+		return;
+	}
+	if (hires && !hiresAudio)
+	{
+		hiresAudio = CreateHiresAudio();
+		if (!hiresAudio->Create())
+		{
+			printf("Could not start the hi-res sounds\n");
+			hires = false;
+		}
+	}
+	bHiresSounds = hires;
+	SetGameAudio( hires ? hiresAudio : classicAudio );
+	if (!hires && hiresAudio)
+	{
+		hiresAudio->Destroy();
+		delete hiresAudio;
+		hiresAudio = NULL;
+	}
+}
+#endif
 
 IDirect3DDevice9 pd3dDevice;
 
@@ -2471,6 +2516,8 @@ void FillMainState( GameState *state )
 	camera.target_x = target_x;
 	camera.target_y = target_y;
 	camera.target_z = target_z;
+
+	state->race.speed = static_cast<float>(DEFAULT_FRAME_GAP) / frameGap;
 }
 
 // The game's side of platform/input.cpp's process_events()
@@ -2901,6 +2948,12 @@ int main(int argc, const char** argv)
 			bWreckEndsRace = true;
 		else if(!strcmp(argv[i], "--crane"))
 			bCrane = true;
+#ifdef USE_HIRES_AUDIO
+		else if(!strcmp(argv[i], "--audio=hires"))
+			bHiresSounds = true;
+		else if(!strcmp(argv[i], "--audio=classic"))
+			bHiresSounds = false;
+#endif
 		else if(!strcmp(argv[i], "-f"))
 			fullscreen = 1;
 		else if(!strcmp(argv[i], "--fullscreen"))
@@ -2951,6 +3004,9 @@ int main(int argc, const char** argv)
 		printf("\t--smooth\t\tDraw smoothly between physics steps (SDL2)\n");
 		printf("\t--wreck\t\t\tToo much damage wrecks the car and loses the race\n");
 		printf("\t--crane\t\t\tA crane puts the car on the track\n");
+#ifdef USE_HIRES_AUDIO
+		printf("\t--audio=classic|hires\tThe original sounds, or new ones made while playing\n");
+#endif
 		printf("\t-w|--width <pixels>\tSet window width (e.g., 640, 800, 1280)\n");
 		printf("\t-h|--height <pixels>\tSet window height (e.g., 480, 600, 720)\n");
 		printf("\t-s|--scale <factor>\tSet scale factor (e.g., 1.0, 1.5, 2.0)\n");
@@ -2984,9 +3040,9 @@ int main(int argc, const char** argv)
 	// Disable texture mapping by default (only DrawTrack() enables it)
 	pd3dDevice.SetTextureStageState( 0, D3DTSS_COLOROP, D3DTOP_DISABLE );
 
-	IAudio *audio = CreateClassicAudio();		// what plays the sounds
-	audio->Create();
-	SetGameAudio( audio );
+	classicAudio = CreateClassicAudio();
+	classicAudio->Create();
+	SetGameAudio( classicAudio );
 	if (GetSetting(SETTING_VOLUME) != GetSettingMaximum(SETTING_VOLUME))
 		sound_set_level(GetSetting(SETTING_VOLUME));
 
@@ -3002,6 +3058,9 @@ int main(int argc, const char** argv)
 
 	DSInit();
 	DSSetMode();
+#ifdef USE_HIRES_AUDIO
+	ChooseAudio( bHiresSounds );
+#endif
 
 	glClearColor(0,0,0,1);
 #ifdef __EMSCRIPTEN__
@@ -3037,13 +3096,16 @@ int main(int argc, const char** argv)
 		fLastTime = fTime;
     }
 #endif
+#ifdef USE_HIRES_AUDIO
+	ChooseAudio( false );
+#endif
 	FreeData();
 
 	renderer->Destroy();
 	delete renderer;
 
-	audio->Destroy();
-	delete audio;
+	classicAudio->Destroy();
+	delete classicAudio;
 	TTF_Quit();
 	SDL_Quit();
 	

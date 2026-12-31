@@ -268,6 +268,16 @@ elseif(STUNT_PLATFORM STREQUAL "MACOS")
 endif()
 
 if(NOT STUNT_PLATFORM STREQUAL "WINDOWS" AND NOT STUNT_PLATFORM STREQUAL "EMSCRIPTEN")
+    # The new sounds are made on a thread of their own
+    find_package(Threads REQUIRED)
+    list(APPEND STUNT_PLATFORM_DEFINITIONS USE_HIRES_AUDIO)
+    target_sources(stuntcarracer PRIVATE
+        audio/engine_synth.cpp
+        audio/engine_synth.h
+        audio/hires_audio.cpp
+        audio/sound_synth.cpp
+        audio/sound_synth.h)
+    target_link_libraries(stuntcarracer PRIVATE Threads::Threads)
     if(STUNT_SDL3)
         # USE_SDL2 means "SDL 2 or later": everything SDL 2 has, SDL 3 has too
         list(APPEND STUNT_PLATFORM_DEFINITIONS USE_SDL2 USE_SDL3)

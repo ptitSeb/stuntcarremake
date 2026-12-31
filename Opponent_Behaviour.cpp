@@ -2260,3 +2260,17 @@ long CalculateOpponentsDistance (void)
 
 	return(dist);
 	}
+
+
+/*	======================================================================================= */
+/*	Function:		OpponentSoundValues														*/
+/*																							*/
+/*	Description:	For the hi-res sounds (audio/hires_audio.cpp): the opponent's forward	*/
+/*					speed, and whether its engine is pushing it on							*/
+/*	======================================================================================= */
+
+void OpponentSoundValues (long *speed, bool *accelerating)
+	{
+	*speed = opponents_z_speed;
+	*accelerating = (opponents_engine_z_acceleration > 0);
+	}

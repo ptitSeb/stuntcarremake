@@ -17,6 +17,7 @@ extern long player_current_piece, opponents_current_piece;
 extern long lapNumber[NUM_CARS];
 extern long opponentsID;
 extern bool opponent_behind_player;
+extern long player_z_speed, touching_road;
 
 const GameState &CurrentGameState( void )
 {
@@ -33,12 +34,14 @@ const GameState &CurrentGameState( void )
 	player.id = NO_OPPONENT;
 	player.piece = player_current_piece;
 	player.lap = lapNumber[PLAYER];
+	player.forward_speed = player_z_speed;
 
 	CarView &opponent = state.cars[OPPONENT_CAR];
 	opponent.role = CAR_OPPONENT;
 	opponent.id = opponentsID;
 	opponent.piece = opponents_current_piece;
 	opponent.lap = lapNumber[OPPONENT];
+	OpponentSoundValues( &opponent.forward_speed, &opponent.accelerating );
 
 	DriverView &driver = state.drivers[0];
 	driver.car = PLAYER_CAR;
@@ -54,6 +57,9 @@ const GameState &CurrentGameState( void )
 	driver.front_right_below_road = front_right_amount_below_road;
 	driver.rival_distance = CalculateOpponentsDistance();
 	driver.rival_behind = opponent_behind_player;
+	PlayerSoundValues( &driver.revs, &driver.slide, &player.accelerating );
+	driver.on_road = (touching_road != 0);
+	driver.edge_side = PlayerEdgeSide();
 
 	ViewOf &view = state.views[0];
 	view.kind = VIEW_GAME;

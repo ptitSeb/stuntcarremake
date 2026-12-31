@@ -43,4 +43,6 @@ extern long CalculateIfWinning( long start_finish_piece );
 
 extern long CalculateOpponentsDistance (void);
 
+extern void OpponentSoundValues (long *speed, bool *accelerating);
+
 #endif	/* _OPPONENT_BEHAVIOUR */
