@@ -3,6 +3,7 @@
 #include "StuntCarRacer.h"	// BASE_WIDTH_WIDESCREEN, BASE_HEIGHT
 #include "stb_image.h"
 #include "platform/window.h"
+#include "platform/frame_stats.h"
 #ifdef __APPLE__
 #include "platform/macos/window.h"
 #endif
@@ -233,6 +234,7 @@ void PlatformSwap()
 #else
 	SDL_GL_SwapBuffers();
 #endif
+	FrameStatsPicture();
 }
 
 #ifdef USE_SDL2
@@ -293,6 +295,12 @@ double PlatformRefreshPeriod()
 	if ((display >= 0) && (SDL_GetCurrentDisplayMode( display, &mode ) == 0) && (mode.refresh_rate > 0))
 		return 1000.0 / mode.refresh_rate;
 	return 1000.0 / 60;
+}
+
+const char *PlatformDisplayName()
+{
+	int display = SDL_GetWindowDisplayIndex( window );
+	return (display >= 0) ? SDL_GetDisplayName( display ) : NULL;
 }
 
 int PlatformGetSwapInterval()

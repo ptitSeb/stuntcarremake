@@ -44,6 +44,7 @@
 #include "platform/gamepad.h"
 #ifdef linux
 #include "audio/IAudio.h"
+#include "platform/frame_stats.h"
 #include "platform/input.h"
 #include "platform/paths.h"
 #include "platform/timing.h"
@@ -1671,8 +1672,9 @@ void RenderText( double fTime )
 		txtHelper.DrawTextLine( DXUTGetFrameStats(true) );
 		txtHelper.DrawTextLine( DXUTGetDeviceStats() );
 #else
-		
-		txtHelper.DrawFormattedTextLine( L"fTime: %0.1f  sin(fTime): %0.4f", fTime, sin(fTime) );
+		txtHelper.DrawTextLine( FrameStatsRates() );
+		if (FrameStatsDisplay()[0])
+			txtHelper.DrawTextLine( FrameStatsDisplay() );
 #endif
 
 #if defined(DEBUG) || defined(_DEBUG)
@@ -2048,6 +2050,9 @@ static void FinishGameTick( double fTime )
 		case GAME_OVER:
 			break;
 		}
+#ifdef linux
+	FrameStatsTick();
+#endif
 }
 
 

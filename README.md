@@ -130,6 +130,7 @@ On Windows, macOS, Linux and the web:
 - M goes back to the track menu
 - Esc opens the paused menu
 - I switches smooth drawing on and off (macOS and Linux SDL2 builds, see below)
+- F5 shows the frame rate
 - Cmd+Return switches full screen on and off (macOS)
 
 In the menus, the up and down arrows move and Enter or Space chooses. Left and right

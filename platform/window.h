@@ -33,6 +33,9 @@ void PlatformKeepAspect( int *width, int *height, bool wide );
 // Milliseconds between screen refreshes
 double PlatformRefreshPeriod();
 
+// The name of the screen the window is on, or NULL
+const char *PlatformDisplayName();
+
 // OpenGL's swap interval: 0 no vsync, 1 vsync
 int PlatformGetSwapInterval();
 void PlatformSetSwapInterval( int interval );

@@ -143,6 +143,7 @@ else()
         audio/audio.cpp
         audio/classic_audio.cpp
         core/game_state.cpp
+        platform/frame_stats.cpp
         platform/gamepad.cpp
         platform/input.cpp
         platform/paths.cpp
@@ -154,6 +155,7 @@ else()
         dx_linux.h
         audio/IAudio.h
         core/GameState.h
+        platform/frame_stats.h
         platform/gamepad.h
         platform/input.h
         platform/paths.h

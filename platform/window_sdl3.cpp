@@ -6,6 +6,7 @@
 #include "StuntCarRacer.h"	// BASE_WIDTH_WIDESCREEN, BASE_HEIGHT
 #include "stb_image.h"
 #include "platform/window.h"
+#include "platform/frame_stats.h"
 
 int GL_MSAA = 0;
 
@@ -136,6 +137,7 @@ void PlatformDrawableSize( int *width, int *height )
 void PlatformSwap()
 {
 	SDL_GL_SwapWindow( window );
+	FrameStatsPicture();
 }
 
 bool PlatformIsFullscreen()
@@ -198,6 +200,11 @@ double PlatformRefreshPeriod()
 	if( mode && mode->refresh_rate > 0 )
 		return 1000.0 / static_cast<int>(mode->refresh_rate + 0.5f);
 	return 1000.0 / 60;
+}
+
+const char *PlatformDisplayName()
+{
+	return SDL_GetDisplayName( SDL_GetDisplayForWindow( window ) );
 }
 
 int PlatformGetSwapInterval()
