@@ -71,6 +71,7 @@ endif()
 
 option(STUNT_SDL2 "Use SDL 2 instead of SDL 1.2" OFF)
 option(STUNT_SDL3 "Use SDL 3 (with SDL3_ttf) instead of SDL 1.2 or SDL 2" OFF)
+option(STUNT_GPU "With SDL 3: also build the hi-res picture, on SDL's GPU API (Metal, Vulkan)" ON)
 option(STUNT_GLES "Use OpenGL ES 1.x instead of desktop OpenGL" OFF)
 option(STUNT_32BIT "Build a 32-bit executable (non-Windows toolchains)" OFF)
 set(STUNT_GL4ES_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../gl4es" CACHE PATH "gl4es root directory for Emscripten builds")
@@ -149,6 +150,7 @@ else()
         platform/paths.cpp
         platform/timing.cpp
         render/classic_renderer.cpp
+        render/renderers.cpp
         $<IF:$<BOOL:${STUNT_SDL3}>,platform/window_sdl3.cpp,platform/window.cpp>
     )
     list(APPEND STUNT_HEADERS
@@ -283,6 +285,19 @@ if(NOT STUNT_PLATFORM STREQUAL "WINDOWS" AND NOT STUNT_PLATFORM STREQUAL "EMSCRI
     if(STUNT_SDL3)
         # USE_SDL2 means "SDL 2 or later": everything SDL 2 has, SDL 3 has too
         list(APPEND STUNT_PLATFORM_DEFINITIONS USE_SDL2 USE_SDL3)
+        if(STUNT_GPU)
+            # The shaders are ready-made: tools/build_shaders.sh, after changing one
+            list(APPEND STUNT_PLATFORM_DEFINITIONS USE_GPU)
+            target_sources(stuntcarracer PRIVATE
+                render/camera.cpp
+                render/camera.h
+                render/gpu/gpu_device.cpp
+                render/gpu/gpu_device.h
+                render/gpu/gpu_renderer.cpp
+                render/gpu/gpu_shaders.cpp
+                render/gpu/gpu_shaders.h
+                render/gpu/shaders_generated.h)
+        endif()
     elseif(STUNT_SDL2)
         list(APPEND STUNT_PLATFORM_DEFINITIONS USE_SDL2)
     endif()
