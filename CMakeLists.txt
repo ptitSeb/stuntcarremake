@@ -140,19 +140,26 @@ else()
     list(APPEND STUNT_SOURCES
         dx_linux.cpp
         sound_openal.cpp
+        audio/audio.cpp
+        audio/classic_audio.cpp
+        core/game_state.cpp
         platform/gamepad.cpp
         platform/input.cpp
         platform/paths.cpp
         platform/timing.cpp
+        render/classic_renderer.cpp
         $<IF:$<BOOL:${STUNT_SDL3}>,platform/window_sdl3.cpp,platform/window.cpp>
     )
     list(APPEND STUNT_HEADERS
         dx_linux.h
+        audio/IAudio.h
+        core/GameState.h
         platform/gamepad.h
         platform/input.h
         platform/paths.h
         platform/timing.h
         platform/window.h
+        render/IRenderer.h
     )
 endif()
 

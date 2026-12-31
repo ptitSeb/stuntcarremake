@@ -88,122 +88,67 @@ void IDirect3DTexture9::LoadTexture(const char* name)
 }
 
 
-struct sound_buffer_t {
-	ALuint id;
-};
-
-struct sound_source_t {
-	ALuint id;
-	ALuint buffer;
-	bool playing;
-};
-
-sound_buffer_t * sound_load(void* data, int size, int bits, int sign, int channels, int freq);
-sound_source_t * sound_source( sound_buffer_t * buffer );
-void sound_play( sound_source_t * s );
-void sound_play_looping( sound_source_t * s );
-bool sound_is_playing( sound_source_t * s );
-void sound_stop( sound_source_t * s );
-void sound_release_source( sound_source_t * s );
-void sound_release_buffer( sound_buffer_t * s );
-void sound_set_frequency( sound_source_t * source, long frequency );
-void sound_set_pitch( sound_source_t * s, float pitch );
-void sound_volume( sound_source_t * s, long decibels );
-void sound_pan( sound_source_t * s, long pan );
-void sound_position( sound_source_t * s, float x, float y, float z, float min_distance, float max_distance );
-
-void sound_set_position( sound_source_t * s, long newpos );
-long sound_get_position( sound_source_t * s );
-
 int npot(int n) {
 	int i= 1;
 	while(i<n) i<<=1;
 	return i;
 }
 
+// Each call goes to the audio in use (audio/IAudio.h), which says whether it could play the sound
+
 IDirectSoundBuffer8::IDirectSoundBuffer8()
 {
-	source = NULL;
-	buffer = NULL;
+	id = SOUND_NONE;
 }
 
 HRESULT IDirectSoundBuffer8::SetVolume(LONG lVolume)
 {
-	if (!source)
-		return DSERR_GENERIC;
-	sound_volume(source, lVolume); 
-	return DS_OK;
+	return GameAudio()->SetVolume(id, lVolume) ? DS_OK : DSERR_GENERIC;
 }
 
 HRESULT IDirectSoundBuffer8::Play(DWORD dwReserved1, DWORD dwPriority, DWORD dwFlags) 
 {
-	if (!source)
-		return DSERR_GENERIC;
-	if (dwFlags&DSBPLAY_LOOPING) 
-		sound_play_looping(source); 
-	else 
-		sound_play(source); 
-	return DS_OK;
+	return GameAudio()->Play(id, (dwFlags&DSBPLAY_LOOPING) != 0) ? DS_OK : DSERR_GENERIC;
 }
   
 HRESULT IDirectSoundBuffer8::SetFrequency(DWORD dwFrequency)
 {
-	if (!source)
-		return DSERR_GENERIC;
-	sound_set_frequency(source, dwFrequency); 
-	return DS_OK;
+	return GameAudio()->SetFrequency(id, dwFrequency) ? DS_OK : DSERR_GENERIC;
 }
 
 HRESULT IDirectSoundBuffer8::SetCurrentPosition(DWORD dwNewPosition)
 {
-	if (!source)
-		return DSERR_GENERIC;
-	sound_set_position(source, dwNewPosition); 
-	return DS_OK;
+	return GameAudio()->SetPosition(id, dwNewPosition) ? DS_OK : DSERR_GENERIC;
 }
 
 HRESULT IDirectSoundBuffer8::GetCurrentPosition(LPDWORD pdwCurrentPlayCursor, LPDWORD pdwCurrentWriteCursor)
 {
-	if (!source)
+	long position;
+	if (!GameAudio()->GetPosition(id, &position))
 		return DSERR_GENERIC;
 	if (pdwCurrentPlayCursor)
-		*pdwCurrentPlayCursor = sound_get_position(source);
+		*pdwCurrentPlayCursor = position;
 	return DS_OK;
 }
 
 HRESULT IDirectSoundBuffer8::Stop() 
 {
-	if (!source)
-		return DSERR_GENERIC;
-	sound_stop(source); 
-	return DS_OK;
+	return GameAudio()->Stop(id) ? DS_OK : DSERR_GENERIC;
 }
 
 HRESULT IDirectSoundBuffer8::SetPan(LONG lPan)
 {
-	if (!source)
-		return DSERR_GENERIC;
-#warning TODO: conversion lPan to OpenAL panning
-	sound_pan(source, lPan); 
-	return DS_OK;
+	return GameAudio()->SetPan(id, lPan) ? DS_OK : DSERR_GENERIC;
 }
 
 IDirectSoundBuffer8::~IDirectSoundBuffer8()
 {
-	if (buffer)
-		Release();
+	Release();
 }
 
 HRESULT IDirectSoundBuffer8::Release()
 {
-	if(source) {
-		sound_release_source(source);
-		source = NULL;
-	}
-	if(buffer) {
-		sound_release_buffer(buffer);
-		buffer = NULL;
-	}
+	GameAudio()->Unload(id);
 	return S_OK;
 }
 
@@ -219,9 +164,7 @@ HRESULT IDirectSoundBuffer8::Lock(DWORD dwOffset, DWORD dwBytes, LPVOID * ppvAud
 HRESULT IDirectSoundBuffer8::Unlock(LPVOID pvAudioPtr1, DWORD dwAudioBytes1, LPVOID pvAudioPtr2, DWORD dwAudioBytes2)
 {
 	if(dwAudioBytes2!=0) return E_FAIL;
-	if(source || buffer) Release();
-	buffer = sound_load(pvAudioPtr1, dwAudioBytes1, 8, 0, 1, 11025);
-	source = sound_source(buffer);
+	GameAudio()->Load(id, pvAudioPtr1, dwAudioBytes1);
 	free(pvAudioPtr1);
 	return S_OK;
 }

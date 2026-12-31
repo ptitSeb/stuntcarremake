@@ -49,6 +49,10 @@ IDirectSoundBuffer8* MakeSoundBuffer(IDirectSound8 *ds, LPCWSTR lpSampleName)
 
 		err = ds->CreateSoundBuffer(&dsbd, (LPDIRECTSOUNDBUFFER *)&TempBuffer, NULL);
 
+#ifdef linux
+		if (err == DS_OK)
+			TempBuffer->id = SoundIdFromName(lpSampleName);
+#endif
 		if (err == DS_OK)
 			WriteWAVData( TempBuffer, lpWaveData, dsbd.dwBufferBytes);
 		else

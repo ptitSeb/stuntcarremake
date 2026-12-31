@@ -49,6 +49,7 @@
 #include <SDL/SDL_image.h>
 #endif
 #include <AL/al.h>
+#include "audio/IAudio.h"
 #include <wchar.h>
 #define USEGLM
 #ifdef USEGLM
@@ -404,17 +405,31 @@ bool sound_listener_orientation(
 typedef struct sound_source_t sound_source_t;
 typedef struct sound_buffer_t sound_buffer_t;
 
+sound_buffer_t * sound_load(void* data, int size, int bits, int sign, int channels, int freq);
+sound_source_t * sound_source( sound_buffer_t * buffer );
+void sound_play( sound_source_t * s );
+void sound_play_looping( sound_source_t * s );
+bool sound_is_playing( sound_source_t * s );
+void sound_stop( sound_source_t * s );
+void sound_release_source( sound_source_t * s );
+void sound_release_buffer( sound_buffer_t * s );
+void sound_set_frequency( sound_source_t * source, long frequency );
+void sound_set_pitch( sound_source_t * s, float pitch );
+void sound_volume( sound_source_t * s, long decibels );
+void sound_pan( sound_source_t * s, long pan );
+void sound_position( sound_source_t * s, float x, float y, float z, float min_distance, float max_distance );
+
+void sound_set_position( sound_source_t * s, long newpos );
+long sound_get_position( sound_source_t * s );
+
 typedef wchar_t WCHAR;
 typedef unsigned int HRESULT;
 typedef DWORD* LPDWORD;
 typedef void* LPVOID;
 
-typedef sound_source_t sound_source_t;
-
 class IDirectSoundBuffer8 {
  public:
-  sound_source_t* source;
-  sound_buffer_t* buffer;
+  SoundId id;	// which of the game's sounds, set by MakeSoundBuffer
   IDirectSoundBuffer8();
   ~IDirectSoundBuffer8();
 
