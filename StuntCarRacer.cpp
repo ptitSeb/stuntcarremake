@@ -48,6 +48,7 @@
 #include "platform/paths.h"
 #include "platform/timing.h"
 #include "platform/window.h"
+#include "render/IRenderer.h"
 #endif
 #ifndef linux
 #include "XBOXController.h"
@@ -2433,9 +2434,44 @@ INT WINAPI WinMain( HINSTANCE, HINSTANCE, LPSTR, int )
 
 #else
 
-static void OnWindowResized( int width, int height );
+void OnWindowResized( int width, int height );
+static IRenderer *renderer = NULL;	// what draws the game
 
 IDirect3DDevice9 pd3dDevice;
+
+// For core/GameState.h: the variables of this file that drawing needs
+void FillMainState( GameState *state )
+{
+	const float radians = (2 * D3DX_PI) / 65536.0f;
+
+	CarView &player = state->cars[PLAYER_CAR];
+	player.x = player1_x;
+	player.y = player1_y;
+	player.z = player1_z;
+	player.x_angle = player1_x_angle * radians;
+	player.y_angle = player1_y_angle * radians;
+	player.z_angle = player1_z_angle * radians;
+
+	CarView &opponent = state->cars[OPPONENT_CAR];
+	opponent.x = opponent_x;
+	opponent.y = opponent_y;
+	opponent.z = opponent_z;
+	opponent.x_angle = opponent_x_angle;
+	opponent.y_angle = opponent_y_angle;
+	opponent.z_angle = opponent_z_angle;
+
+	CameraView &camera = state->views[0].camera;
+	camera.x = viewpoint1_x;
+	camera.y = viewpoint1_y;
+	camera.z = viewpoint1_z;
+	camera.x_angle = viewpoint1_x_angle;
+	camera.y_angle = viewpoint1_y_angle;
+	camera.z_angle = viewpoint1_z_angle;
+	camera.outside = bOutsideView;
+	camera.target_x = target_x;
+	camera.target_y = target_y;
+	camera.target_z = target_z;
+}
 
 // The game's side of platform/input.cpp's process_events()
 
@@ -2633,7 +2669,7 @@ void GameKeyUp( UINT key )
 // The window has a new size: the size in pixels to draw at
 void GameWindowResized( int drawable_width, int drawable_height )
 {
-	OnWindowResized( drawable_width, drawable_height );
+	renderer->Resize( drawable_width, drawable_height );
 }
 #endif
 
@@ -2677,7 +2713,7 @@ static void ApplyScreenSize( int width, int height )
 	pd3dDevice.SetTransform( D3DTS_PROJECTION, &matProj );
 }
 
-static void OnWindowResized( int width, int height )
+void OnWindowResized( int width, int height )
 {
 	if( width < 1 || height < 1 )
 		return;
@@ -2696,12 +2732,10 @@ void initialize_gl4es();
 double fLastTime;
 void em_main_loop()
 {
-	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-
 	double fTime = DXUTGetTime();
 	process_events();	// no quit...
 	OnFrameMove( &pd3dDevice, fTime, fTime - fLastTime, NULL );
-	OnFrameRender( &pd3dDevice, fTime, fTime - fLastTime, NULL );
+	renderer->DrawFrame( CurrentGameState(), 1.0 );
 	FinishGameTick( DXUTGetTime() );
 	PlatformSwap();
 
@@ -2802,8 +2836,7 @@ bool run = true;
 	if (!bPaused)
 		smoothFraction = (smoothTicks + 1 + pictureTime / tickLength) / frameGap;
 
-	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-	OnFrameRender( pd3dDevice, DXUTGetTime(), static_cast<float>(period / 1000), NULL );
+	renderer->DrawFrame( CurrentGameState(), bSmoothPicture ? smoothFraction : 1.0 );
 	if (!bSmoothPicture)
 		FinishGameTick( DXUTGetTime() );	// the last tick was a normal one
 	bSmoothPicture = FALSE;
@@ -2957,8 +2990,8 @@ int main(int argc, const char** argv)
 	if (GetSetting(SETTING_VOLUME) != GetSettingMaximum(SETTING_VOLUME))
 		sound_set_level(GetSetting(SETTING_VOLUME));
 
-	CreateFonts();
-	LoadTextures();
+	renderer = CreateClassicRenderer();
+	renderer->Create();
 
 	if (!InitialiseData()) {
 		printf("Error initialising data\n");
@@ -2989,15 +3022,13 @@ int main(int argc, const char** argv)
 		}
 		EndSmoothPasses();
 #endif
-		glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-
 		double fTime = DXUTGetTime();
 		run = process_events();
 		OnFrameMove( &pd3dDevice, fTime, fTime - fLastTime, NULL );
 #ifdef SMOOTH_DRAWING
 		SmoothTick();
 #endif
-		OnFrameRender( &pd3dDevice, fTime, fTime - fLastTime, NULL );
+		renderer->DrawFrame( CurrentGameState(), 1.0 );
 		FinishGameTick( DXUTGetTime() );
 		PlatformSwap();
 
@@ -3008,7 +3039,8 @@ int main(int argc, const char** argv)
 #endif
 	FreeData();
 
-	CloseFonts();
+	renderer->Destroy();
+	delete renderer;
 
 	audio->Destroy();
 	delete audio;
