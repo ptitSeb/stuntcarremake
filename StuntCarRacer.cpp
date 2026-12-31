@@ -110,7 +110,8 @@ static bool bSmoothPicture = FALSE;			// drawing between steps now
 static double smoothLabelEndTime = 0.0;		// when to stop showing whether it is on
 #endif
 #ifdef USE_HIRES_AUDIO
-static bool bHiresSounds = FALSE;			// --audio=hires
+static bool bHiresSounds = FALSE;			// --audio=hires, or the settings page
+static void ChooseAudio( bool hires );
 #endif
 static bool bReversePressed = FALSE;	// R key pressed (SDL) or chosen from a menu, remembered until the next game step
 
@@ -1395,6 +1396,9 @@ bool IsSettingUsed( SettingType setting )
 #ifndef linux
 	if (setting == SETTING_VOLUME) return false;
 #endif
+#ifndef USE_HIRES_AUDIO
+	if (setting == SETTING_SOUNDS) return false;
+#endif
 	return true;
 	}
 
@@ -1408,6 +1412,9 @@ long GetGameSetting( SettingType setting )
 		case SETTING_WRECK:		return bWreckEndsRace;
 		case SETTING_CRANE:		return bCrane;
 		case SETTING_SCENERY:	return GetSceneryType();
+#ifdef USE_HIRES_AUDIO
+		case SETTING_SOUNDS:	return bHiresSounds;
+#endif
 		default:				return GetSetting(setting);
 		}
 	}
@@ -1425,6 +1432,9 @@ static void UseSetting( SettingType setting, long value )
 #ifdef linux
 		case SETTING_VOLUME:	sound_set_level(value); break;
 #endif
+#ifdef USE_HIRES_AUDIO
+		case SETTING_SOUNDS:	ChooseAudio(value != 0); break;
+#endif
 		case SETTING_SUPER_LEAGUE:	bSuperLeague = (value != 0); break;
 		default:				break;
 		}
@@ -1435,8 +1445,8 @@ void ChangeGameSetting( SettingType setting, long value )
 	SetSetting(setting, value);
 	UseSetting(setting, value);
 
-	if ((setting == SETTING_VOLUME) && HitCarSoundBuffer)
-		HitCarSoundBuffer->Play(0, 0, 0);	// to hear the new volume
+	if (((setting == SETTING_VOLUME) || (setting == SETTING_SOUNDS)) && HitCarSoundBuffer)
+		HitCarSoundBuffer->Play(0, 0, 0);	// to hear the new volume or sounds
 	}
 
 // When the game starts. The sound isn't ready yet, so main sets the volume
@@ -2447,6 +2457,11 @@ static void ChooseAudio( bool hires )
 {
 	static IAudio *hiresAudio = NULL;
 
+	if (!classicAudio)		// the sound isn't ready yet: main does this again when it is
+	{
+		bHiresSounds = hires;
+		return;
+	}
 	if (hires && !hiresAudio)
 	{
 		hiresAudio = CreateHiresAudio();
@@ -2456,6 +2471,7 @@ static void ChooseAudio( bool hires )
 			hires = false;
 		}
 	}
+	bHiresSounds = hires;
 	SetGameAudio( hires ? hiresAudio : classicAudio );
 	if (!hires && hiresAudio)
 	{
