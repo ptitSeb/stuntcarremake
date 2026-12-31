@@ -43,6 +43,7 @@
 #include "render/smooth.h"
 #include "platform/gamepad.h"
 #ifdef linux
+#include "audio/IAudio.h"
 #include "platform/input.h"
 #include "platform/paths.h"
 #include "platform/timing.h"
@@ -2950,7 +2951,9 @@ int main(int argc, const char** argv)
 	// Disable texture mapping by default (only DrawTrack() enables it)
 	pd3dDevice.SetTextureStageState( 0, D3DTSS_COLOROP, D3DTOP_DISABLE );
 
-	sound_init();
+	IAudio *audio = CreateClassicAudio();		// what plays the sounds
+	audio->Create();
+	SetGameAudio( audio );
 	if (GetSetting(SETTING_VOLUME) != GetSettingMaximum(SETTING_VOLUME))
 		sound_set_level(GetSetting(SETTING_VOLUME));
 
@@ -3007,7 +3010,8 @@ int main(int argc, const char** argv)
 
 	CloseFonts();
 
-	sound_destroy();
+	audio->Destroy();
+	delete audio;
 	TTF_Quit();
 	SDL_Quit();
 	
