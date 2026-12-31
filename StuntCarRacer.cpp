@@ -2874,6 +2874,7 @@ bool run = true;
 		bSmoothPicture = SmoothDrawingWanted();		// if not, finish with a normal pass
 		OnFrameMove( pd3dDevice, fTime, static_cast<float>(tickLength / 1000), NULL );
 		SmoothTick();
+		RecordGameStep( bFrameMoved, INITIALISE_PLAYER || bNewGame );
 		if (bSmoothPicture)
 		{
 			FinishGameTick( fTime );
@@ -3092,6 +3093,7 @@ int main(int argc, const char** argv)
 #ifdef SMOOTH_DRAWING
 		SmoothTick();
 #endif
+		RecordGameStep( bFrameMoved, INITIALISE_PLAYER || bNewGame );
 		renderer->DrawFrame( CurrentGameState(), 1.0 );
 		FinishGameTick( DXUTGetTime() );
 		PlatformSwap();

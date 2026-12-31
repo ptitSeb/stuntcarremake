@@ -10,6 +10,7 @@
 // leave room for more cars, more players and split screen, without changing their shape.
 
 #include "dxstdafx.h"
+#include "Track.h"
 
 #define MAX_CARS	8
 #define MAX_DRIVERS	4					// people playing: one dashboard each
@@ -54,6 +55,7 @@ struct DriverView
 	bool boost_on;						// boost_activated: the flames are showing
 	long left_wheel_angle, right_wheel_angle;
 	long front_left_below_road, front_right_below_road;	// for the cockpit's wheels
+	long chains;						// how far down the cockpit the crane's chains reach (CraneChainsBottom)
 	long rival_distance;				// as on the dashboard (CalculateOpponentsDistance)
 	bool rival_behind;					// the rival is behind
 	long revs;							// engineRevs: 0 to 4782
@@ -94,6 +96,7 @@ struct RaceView
 	bool finished, won;
 	bool wrecked;						// the player's car is wrecked, which lost the race (--wreck)
 	long crane_prompt;					// CranePrompt: 1 the crane is about to drop the car, 2 when boost is pressed
+	long start_piece;					// the start line is at the end of this piece (StartLinePiece)
 	double start_time, end_time;		// DXUTGetTime() at the start and end of the race
 };
 
@@ -110,6 +113,29 @@ struct GameState
 
 // The game as it is now
 const GameState &CurrentGameState( void );
+
+// The game at its last two physics steps. The game moves the cars only once every few ticks
+// (frameGap), so a renderer that draws more often draws between these two, at the fraction
+// DrawFrame is given (render/IRenderer.h). Only the moving parts (the cars and the cameras
+// following them) are worth drawing between.
+struct GameSteps
+{
+	GameState previous, latest;
+	bool known;							// both steps are from this race; if not, draw the game as it is now
+	bool cut[MAX_CARS];					// the car (and so a camera following it) jumped between the two steps:
+										// a new race, or put back on the track. Draw the latest step
+};
+const GameSteps &RecentGameSteps( void );
+
+// The screen a race.mode is drawn as: GAME_OVER (3) is still the race (2)
+inline int GameScreen( int mode ) { return mode == 3 ? 2 : mode; }
+
+// Called after every OnFrameMove. moved: the physics ran on this tick (bFrameMoved). cut: the
+// player's car is about to be put somewhere else. Only reads the game.
+void RecordGameStep( bool moved, bool cut );
+
+// The current track's pieces (the game's own) and how many there are
+const TRACK_PIECE *TrackPieces( long *count );
 
 // Filled in StuntCarRacer.cpp, whose variables are private to it: the two cars' positions and
 // angles, and the game's camera (views[0])
