@@ -147,6 +147,31 @@ void ModelBuilder::Ellipsoid( const glm::vec3 &centre, const glm::vec3 &radii, c
 	}, m, true );
 }
 
+void ModelBuilder::Polygon( const std::vector<glm::vec3> &points, const Material &m )
+{
+	const size_t n = points.size();
+	if (n < 3)
+		return;
+	glm::vec3 centre( 0.0f ), normal( 0.0f );
+	for (size_t i = 0; i < n; i++)
+		centre += points[i] / static_cast<float>(n);
+	for (size_t i = 0; i < n; i++)
+		normal += glm::cross( points[i] - centre, points[(i + 1) % n] - centre );
+	normal = glm::normalize( normal );
+	auto vertex = [&]( const glm::vec3 &p )
+	{
+		ModelVertex v = { p.x, p.y, p.z, normal.x, normal.y, normal.z, m.colour.r, m.colour.g, m.colour.b,
+						  m.metal, m.rough, static_cast<float>(m.pattern), 1.0f, p.x / 10.0f, p.y / 10.0f, m.extra };
+		return v;
+	};
+	for (size_t i = 0; i < n; i++)
+	{
+		vertices.push_back( vertex( centre ) );
+		vertices.push_back( vertex( points[i] ) );
+		vertices.push_back( vertex( points[(i + 1) % n] ) );
+	}
+}
+
 void BuildFlames( std::vector<ModelVertex> &out, const std::vector<glm::vec3> &at, const std::vector<glm::vec3> &direction,
 				  float radius, float length )
 {

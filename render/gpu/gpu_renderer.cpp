@@ -20,6 +20,7 @@
 #include "render/IRenderer.h"
 #include "render/camera.h"
 #include "render/gpu/model_loader.h"
+#include "render/gpu/scenery.h"
 #include "render/gpu/chain_model.h"
 #include "platform/window.h"
 #include "platform/frame_stats.h"
@@ -111,7 +112,7 @@ const Uint32 SHADOW_COCKPIT_SIZE = 2048;
 const float SHADOW_COCKPIT_HALF = 260.0f, SHADOW_COCKPIT_DEPTH = 3000.0f;
 const glm::vec3 TRACK_CENTRE = glm::vec3( 32768.0f, 0.0f, 32768.0f );
 
-// How far the camera sees: further than the classic (FAR_Z), so that the ground fades into the haze
+// How far the camera sees: further than the classic (FAR_Z), so that the scenery fades into the haze
 const float GPU_FAR_Z = 4.0f * FAR_Z;
 
 // The sun's view of a square of the world centred on centre: half across each way. Its centre
@@ -433,6 +434,8 @@ struct GpuRenderer : public IRenderer
 	Mesh sky, ground, track;
 	Mesh car;								// the simple car, for when the detailed one's file is missing
 	Mesh trackRoad;							// a RoadPlace for each of the track's vertices
+	Mesh scenery;							// round the track (render/gpu/scenery.cpp)
+	std::vector<SceneryTile> sceneryTiles;	// its squares, so that only those in view are drawn
 	bool carBuiltSuperLeague;
 	bool carBuiltModels;							// whether the last car was the detailed one
 	SDL_GPUGraphicsPipeline *modelPipeline;			// the detailed models (model.vert, model.frag)
@@ -497,7 +500,7 @@ struct GpuRenderer : public IRenderer
 		SDL_zero( noFont );
 		smallFont = largeFont = dialFont = dialMidFont = dialSmallFont = noFont;
 		Mesh none = { NULL, 0 };
-		sky = ground = track = trackRoad = car = chain = none;
+		sky = ground = track = trackRoad = scenery = car = chain = none;
 		carBody = frontWheel = rearWheel = carFlame = none;
 		cockpitBody = cockpitWheel = cockpitArms = cockpitFlame = cockpitSteering = damageLights = none;
 		for (int k = 0; k < COCKPIT_NEEDLES; k++)
@@ -580,8 +583,8 @@ struct GpuRenderer : public IRenderer
 		if (instruments) SDL_ReleaseGPUTexture( device, instruments );
 		if (instrumentsMsaa) SDL_ReleaseGPUTexture( device, instrumentsMsaa );
 		if (instrumentsDepth) SDL_ReleaseGPUTexture( device, instrumentsDepth );
-		Mesh *meshes[] = { &sky, &ground, &track, &trackRoad, &car, &carBody, &frontWheel, &rearWheel, &carFlame, &cockpitBody, &cockpitWheel,
-						   &cockpitArms, &cockpitFlame, &cockpitSteering, &cockpitNeedle[NEEDLE_SPEED], &cockpitNeedle[NEEDLE_REVS],
+		Mesh *meshes[] = { &sky, &ground, &track, &trackRoad, &scenery, &car, &carBody, &frontWheel, &rearWheel, &carFlame, &cockpitBody,
+						   &cockpitWheel, &cockpitArms, &cockpitFlame, &cockpitSteering, &cockpitNeedle[NEEDLE_SPEED], &cockpitNeedle[NEEDLE_REVS],
 						   &cockpitNeedle[NEEDLE_HEIGHT], &damageLights, &chain };
 		for (size_t i = 0; i < sizeof(meshes) / sizeof(meshes[0]); i++)
 			if (meshes[i]->buffer) SDL_ReleaseGPUBuffer( device, meshes[i]->buffer );
@@ -1163,6 +1166,8 @@ struct GpuRenderer : public IRenderer
 				return;
 		}
 
+		if (state.race.track != trackBuiltFor)
+			BuildCountryside( state.race.track );
 		ReleaseMesh( track );
 		ReleaseMesh( trackRoad );
 		trackBuiltFor = state.race.track;
@@ -1228,6 +1233,22 @@ struct GpuRenderer : public IRenderer
 		}
 		track = UploadMesh( vertices.data(), static_cast<Uint32>(out - vertices.data()) );
 		trackRoad = UploadVertices( places.data(), static_cast<Uint32>(places.size()), sizeof(RoadPlace) );
+	}
+
+	// The scenery round the track (sections), the same each time for each track
+	void BuildCountryside( long forTrack )
+	{
+		ReleaseMesh( scenery );
+		std::vector<glm::vec2> edges;
+		for (size_t i = 0; i < sections.size(); i++)
+		{
+			edges.push_back( glm::vec2( sections[i].left.x, sections[i].left.z ) );
+			edges.push_back( glm::vec2( sections[i].right.x, sections[i].right.z ) );
+		}
+		std::vector<ModelVertex> vertices;
+		BuildScenery( edges, static_cast<unsigned>(forTrack), vertices, sceneryTiles );
+		if (!vertices.empty())
+			scenery = UploadModel( vertices );
 	}
 
 	// The depth buffer and the multisampled picture, at the window's size
@@ -1299,12 +1320,10 @@ struct GpuRenderer : public IRenderer
 		}
 	}
 
-	// A detailed model, with its materials
-	void DrawModel( SDL_GPUCommandBuffer *cmd, SDL_GPURenderPass *pass, const Mesh &mesh, const glm::mat4 &viewProjection,
+	// A detailed model, with its materials, ready to draw
+	void BindModel( SDL_GPUCommandBuffer *cmd, SDL_GPURenderPass *pass, const Mesh &mesh, const glm::mat4 &viewProjection,
 					const glm::mat4 &model, SDL_GPUTexture *instruments )
 	{
-		if (!mesh.buffer)
-			return;
 		SolidUniforms u = { viewProjection, model };
 		SDL_BindGPUGraphicsPipeline( pass, modelPipeline );
 		SDL_PushGPUVertexUniformData( cmd, 0, &u, sizeof(u) );
@@ -1313,6 +1332,14 @@ struct GpuRenderer : public IRenderer
 		SDL_BindGPUFragmentSamplers( pass, 0, maps, 4 );
 		SDL_GPUBufferBinding binding = { mesh.buffer, 0 };
 		SDL_BindGPUVertexBuffers( pass, 0, &binding, 1 );
+	}
+
+	void DrawModel( SDL_GPUCommandBuffer *cmd, SDL_GPURenderPass *pass, const Mesh &mesh, const glm::mat4 &viewProjection,
+					const glm::mat4 &model, SDL_GPUTexture *instruments )
+	{
+		if (!mesh.buffer)
+			return;
+		BindModel( cmd, pass, mesh, viewProjection, model, instruments );
 		SDL_DrawGPUPrimitives( pass, mesh.vertices, 1, 0, 0 );
 	}
 
@@ -1343,8 +1370,34 @@ struct GpuRenderer : public IRenderer
 			DrawModel( cmd, pass, w < 2 ? frontWheel : rearWheel, viewProjection, WheelMatrix( at, w, distance ), NULL );
 	}
 
+	// Is any of the box lo to hi inside what matrix sees? (No, if all its corners are beyond the same edge.)
+	static bool BoxInView( const glm::mat4 &matrix, const glm::vec3 &lo, const glm::vec3 &hi )
+	{
+		int outside[6] = { 0, 0, 0, 0, 0, 0 };
+		for (int k = 0; k < 8; k++)
+		{
+			const glm::vec4 p = matrix * glm::vec4( (k & 1) ? hi.x : lo.x, (k & 2) ? hi.y : lo.y, (k & 4) ? hi.z : lo.z, 1.0f );
+			outside[0] += p.x < -p.w;
+			outside[1] += p.x > p.w;
+			outside[2] += p.y < -p.w;
+			outside[3] += p.y > p.w;
+			outside[4] += p.z < 0.0f;
+			outside[5] += p.z > p.w;
+		}
+		return std::count( outside, outside + 6, 8 ) == 0;
+	}
+
+	// The scenery's squares that matrix sees, with the pipeline and uniforms already set
+	void DrawSceneryTiles( SDL_GPURenderPass *pass, const glm::mat4 &matrix )
+	{
+		for (size_t i = 0; i < sceneryTiles.size(); i++)
+			if (BoxInView( matrix, sceneryTiles[i].lo, sceneryTiles[i].hi ))
+				SDL_DrawGPUPrimitives( pass, sceneryTiles[i].count, 1, sceneryTiles[i].first, 0 );
+	}
+
 	// One shadow map: the casters' distance from the sun
-	void DrawShadowMap( SDL_GPUCommandBuffer *cmd, SDL_GPUTexture *map, const glm::mat4 &sun, const Caster *casters, int count )
+	void DrawShadowMap( SDL_GPUCommandBuffer *cmd, SDL_GPUTexture *map, const glm::mat4 &sun, const Caster *casters, int count,
+						bool withScenery )
 	{
 		SDL_GPUDepthStencilTargetInfo depth;
 		SDL_zero( depth );
@@ -1358,6 +1411,15 @@ struct GpuRenderer : public IRenderer
 		SDL_GPURenderPass *pass = SDL_BeginGPURenderPass( cmd, NULL, 0, &depth );
 		for (int i = 0; i < count; i++)
 			DrawMesh( cmd, pass, casters[i].detailed ? modelShadowPipeline : shadowPipeline, *casters[i].mesh, sun, casters[i].model, false );
+		if (withScenery && scenery.buffer)
+		{
+			SolidUniforms u = { sun, glm::mat4( 1.0f ) };
+			SDL_BindGPUGraphicsPipeline( pass, modelShadowPipeline );
+			SDL_PushGPUVertexUniformData( cmd, 0, &u, sizeof(u) );
+			SDL_GPUBufferBinding binding = { scenery.buffer, 0 };
+			SDL_BindGPUVertexBuffers( pass, 0, &binding, 1 );
+			DrawSceneryTiles( pass, sun );
+		}
 		SDL_EndGPURenderPass( pass );
 	}
 
@@ -2362,8 +2424,8 @@ struct GpuRenderer : public IRenderer
 		forward = forwardLength > 1e-4f ? forward / forwardLength : glm::vec3( 0.0f );
 		glm::mat4 sunNear = SunMatrix( camera + forward * (SHADOW_NEAR_HALF * 0.6f), SHADOW_NEAR_HALF, SHADOW_NEAR_DEPTH, SHADOW_NEAR_SIZE );
 		glm::mat4 sunFar = SunMatrix( TRACK_CENTRE, SHADOW_FAR_HALF, SHADOW_FAR_DEPTH, SHADOW_FAR_SIZE );
-		DrawShadowMap( cmd, shadowNearMap, sunNear, casters, casterCount );
-		DrawShadowMap( cmd, shadowFarMap, sunFar, casters, casterCount );
+		DrawShadowMap( cmd, shadowNearMap, sunNear, casters, casterCount, true );
+		DrawShadowMap( cmd, shadowFarMap, sunFar, casters, casterCount, true );
 
 		// The cockpit, in front of the camera, and its own shadow map round the driver
 		glm::mat4 eye = glm::inverse( poses.view ) * glm::scale( identity, glm::vec3( -1.0f, 1.0f, -1.0f ) );
@@ -2373,7 +2435,7 @@ struct GpuRenderer : public IRenderer
 		if (inCockpit)
 		{
 			cockpitCount = CockpitParts( state, eye, poses.cars[shown.car].y + PLAYER_LIFT + CAR_GROUND - 1.0f, cockpitParts );	// the ground is at 1
-			DrawShadowMap( cmd, shadowCockpitMap, sunCockpit, cockpitParts, cockpitCount );
+			DrawShadowMap( cmd, shadowCockpitMap, sunCockpit, cockpitParts, cockpitCount, false );
 		}
 
 		SDL_GPUColorTargetInfo colour;
@@ -2428,6 +2490,11 @@ struct GpuRenderer : public IRenderer
 		params.options = glm::vec4( 0.0f );
 		params.shadowCockpit = sunCockpit;
 		SDL_PushGPUFragmentUniformData( cmd, 1, &params, sizeof(params) );
+		if (scenery.buffer)
+		{
+			BindModel( cmd, pass, scenery, viewProjection, identity, NULL );
+			DrawSceneryTiles( pass, viewProjection );
+		}
 		if (showOpponent)
 			DrawCar( cmd, pass, viewProjection, opponentModel, opponentSpin.distance, params );
 		for (int i = opponentsChains; i < playersChains; i++)

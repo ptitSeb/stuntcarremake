@@ -1,7 +1,7 @@
 // The vertices of the hi-res picture's detailed models, and the shapes made in code to go with the
-// ones loaded from files (model_loader.h): flames, damage lights and the crane's chains. Each vertex
-// has a material (shaders/model.frag). Also the light that a model blocks from itself (ambient
-// occlusion), worked out once when it's loaded.
+// ones loaded from files (model_loader.h): flames, damage lights, the crane's chains and the scenery
+// (scenery.h). Each vertex has a material (shaders/model.frag). Also the light that a model blocks
+// from itself (ambient occlusion), worked out once when it's made.
 
 #ifndef _RENDER_MODEL_BUILDER_H_
 #define _RENDER_MODEL_BUILDER_H_
@@ -27,6 +27,7 @@ enum ModelPattern
 	PATTERN_RUBBER,			// dull rubber and plastic: hoses, grips
 	PATTERN_GLOW,			// lights: the colour as it is, not lit
 	PATTERN_VISOR,			// a tinted visor: dark glossy glass
+	PATTERN_FOLIAGE,		// leaves and needles: clumps of light and shade (extra: varies it from tree to tree)
 	PATTERN_LED,			// a damage light (extra: 0 to 1 along the crack's row, 2 and up the holes' row)
 };
 
@@ -70,6 +71,9 @@ public:
 				const Material &m, float uScale = 1.0f );
 
 	void Ellipsoid( const glm::vec3 &centre, const glm::vec3 &radii, const Material &m, int nu = 24, int nv = 14 );
+
+	// A flat shape: its corners in order, each to be seen from its middle
+	void Polygon( const std::vector<glm::vec3> &points, const Material &m );
 
 	// Light blocked by the model itself, for every vertex: rays out into the model's own shapes.
 	// reach: how far (model units) something still darkens a point.

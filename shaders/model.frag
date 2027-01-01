@@ -40,7 +40,7 @@ float SunlightCockpit( vec3 world, vec3 normal )
 
 const float PI = 3.14159265;
 const int PLAIN = 0, PAINT = 1, CHROME = 2, BRUSHED = 3, CAST = 4, TYRE = 5, CARBON = 6, PADDING = 7,
-		  DISPLAY = 8, EXHAUST = 9, FRAME = 10, RUBBER = 11, GLOW = 12, VISOR = 13, LED = 14;
+		  DISPLAY = 8, EXHAUST = 9, FRAME = 10, RUBBER = 11, GLOW = 12, VISOR = 13, FOLIAGE = 14, LED = 15;
 
 // The normal tilted by a bump height (in model units) that varies over the surface, without
 // needing tangents: from how the position and the height change across the pixel
@@ -345,6 +345,16 @@ void main()
 	else if (pattern == VISOR)
 	{
 		coat = 0.0;
+	}
+	else if (pattern == FOLIAGE)
+	{
+		// Leaves: clumps catching the light, with gaps of shade between them, and the odd lighter
+		// or darker spray. (World units: a tree is 1000 to 2500 tall.)
+		vec3 q = local + vec3(inExtra.w * 517.0);
+		float clumps = Detail(q, 1.0 / 140.0, footprint) * 0.55 + Detail(q, 1.0 / 45.0, footprint) * 0.3
+					 + Detail(q, 1.0 / 14.0, footprint) * 0.15;
+		base *= 0.55 + 0.9 * clumps;
+		height = (clumps - 0.5) * 60.0;
 	}
 
 	n = Bumped(n, inWorld, height);
