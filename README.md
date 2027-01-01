@@ -188,8 +188,8 @@ while playing.
 
 The macOS and Linux builds with SDL 3 have a second way of drawing the game, on the
 GPU with Metal or Vulkan: a sky with clouds and mountains, grass, asphalt with rubber
-where the cars drive, and shadows. The cockpit and the shape of the cars are the classic
-ones. The game itself is the same. Start it with:
+where the cars drive, and shadows, with detailed cars and a 3D cockpit. The game itself is
+the same. Start it with:
 
 ```sh
 build/stuntcarracer --renderer=hires
@@ -204,6 +204,19 @@ open build/StuntCarRacer.app --args --renderer=hires
 During a race it always draws at the screen's refresh rate, as smooth drawing does, and
 it has only one scenery, so I, F4 and those two settings are not used. The classic picture is the default,
 and is used if there is no driver for Metal or Vulkan.
+
+On the cockpit's dashboard, from the left:
+
+- the time of this lap and, below it, your last one
+- the engine's revs
+- the lap, the boost that is left, and how far ahead or behind the opponent is; then the speed
+- how fast the game runs (F9 and F10): straight up is normal
+- the height above the ground, with red for higher than the track's highest road
+
+The lights above it show the damage: a row for the crack in the frame, and one for the holes.
+
+The car and the cockpit are in `Models/`, with the Blender files they are made from
+(see [Models/README.md](Models/README.md)).
 
 ## Hi-res sounds
 
