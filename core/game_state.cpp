@@ -14,6 +14,8 @@ extern TRACK_PIECE Track[MAX_PIECES_PER_TRACK];
 extern bool bSuperLeague, bPaused, raceFinished, raceWon, carWrecked;
 extern double gameStartTime, gameEndTime;
 extern long new_damage, nholes, boostReserve, boost_activated;
+extern long StandardBoost, SuperBoost;
+extern bool bCrane, drop_start_done;
 extern long leftwheel_angle, rightwheel_angle;
 extern long front_left_amount_below_road, front_right_amount_below_road;
 extern long player_current_piece, opponents_current_piece;
@@ -21,6 +23,11 @@ extern long lapNumber[NUM_CARS];
 extern long opponentsID;
 extern bool opponent_behind_player;
 extern long player_z_speed, touching_road;
+
+// Lap times, kept as the game steps (RecordGameStep), on a clock that stops while it's paused
+static double raceClock = 0.0, clockRead = 0.0;
+static long lapSeen[MAX_CARS];
+static float lapStarted[MAX_CARS], lastLap[MAX_CARS];
 
 const GameState &CurrentGameState( void )
 {
@@ -38,6 +45,7 @@ const GameState &CurrentGameState( void )
 	player.piece = player_current_piece;
 	player.lap = lapNumber[PLAYER];
 	player.forward_speed = player_z_speed;
+	player.on_chains = PlayerOnChains();
 
 	CarView &opponent = state.cars[OPPONENT_CAR];
 	opponent.role = CAR_OPPONENT;
@@ -45,6 +53,7 @@ const GameState &CurrentGameState( void )
 	opponent.piece = opponents_current_piece;
 	opponent.lap = lapNumber[OPPONENT];
 	OpponentSoundValues( &opponent.forward_speed, &opponent.accelerating );
+	opponent.on_chains = bCrane && !drop_start_done;
 
 	DriverView &driver = state.drivers[0];
 	driver.car = PLAYER_CAR;
@@ -53,7 +62,9 @@ const GameState &CurrentGameState( void )
 	driver.damage = new_damage;
 	driver.holes = nholes;
 	driver.boost_left = boostReserve;
+	driver.boost_full = bSuperLeague ? SuperBoost : StandardBoost;		// as StuntCarRacer.cpp sets it
 	driver.boost_on = (boost_activated != 0);
+	driver.steering = PlayerSteering();
 	driver.left_wheel_angle = leftwheel_angle;
 	driver.right_wheel_angle = rightwheel_angle;
 	driver.front_left_below_road = front_left_amount_below_road;
@@ -84,6 +95,12 @@ const GameState &CurrentGameState( void )
 	state.race.start_piece = StartLinePiece;
 	state.race.start_time = gameStartTime;
 	state.race.end_time = gameEndTime;
+	state.race.clock = static_cast<float>( raceClock );
+	for (int c = 0; c < state.car_count; c++)
+	{
+		state.cars[c].lap_started = lapStarted[c];
+		state.cars[c].last_lap = lastLap[c];
+	}
 
 	return state;
 }
@@ -138,7 +155,18 @@ void RecordGameStep( bool moved, bool cut )
 		screen = GameScreen( GameMode );
 		stepsStored = 0;
 		steps.known = false;
+		raceClock = 0.0;
+		for (int c = 0; c < MAX_CARS; c++)
+		{
+			lapSeen[c] = 0;
+			lapStarted[c] = lastLap[c] = 0.0f;
+		}
 	}
+
+	const double now = DXUTGetTime();
+	if (GameMode == GAME_IN_PROGRESS && !bPaused && now > clockRead)
+		raceClock += now - clockRead;
+	clockRead = now;
 
 	if (moved)
 	{
@@ -153,6 +181,21 @@ void RecordGameStep( bool moved, bool cut )
 			steps.cut[c] = IsCut( (stepsStored == 3) ? &earlierCars[c] : NULL, steps.previous.cars[c], steps.latest.cars[c] );
 		steps.cut[PLAYER_CAR] = steps.cut[PLAYER_CAR] || cutNext;
 		cutNext = false;
+
+		// A lap begins as the car crosses the line; the first time starts lap 1
+		for (int c = 0; c < steps.latest.car_count; c++)
+		{
+			const long lap = steps.latest.cars[c].lap;
+			if (lap < lapSeen[c])				// a new race
+				lapStarted[c] = lastLap[c] = 0.0f;
+			else if (lap > lapSeen[c])
+			{
+				if (lapSeen[c] >= 1)
+					lastLap[c] = static_cast<float>( raceClock ) - lapStarted[c];
+				lapStarted[c] = static_cast<float>( raceClock );
+			}
+			lapSeen[c] = lap;
+		}
 	}
 	if (cut)
 		cutNext = true;

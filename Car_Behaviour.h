@@ -92,6 +92,8 @@ extern void UpdateLapData (void);
 
 extern void PlayerSoundValues (long *revs, long *slide, bool *accelerator);
 extern long PlayerEdgeSide (void);
+extern long PlayerSteering (void);
+extern bool PlayerOnChains (void);
 
 #ifdef USE_AMIGA_RECORDING
 extern void RequestGameReplay (void);

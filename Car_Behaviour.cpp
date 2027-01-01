@@ -4573,9 +4573,9 @@ void UpdateLapData (void)
 }
 
 /*	======================================================================================= */
-/*	Function:		PlayerSoundValues, PlayerEdgeSide										*/
+/*	Function:		PlayerSoundValues, PlayerEdgeSide, PlayerSteering, PlayerOnChains		*/
 /*																							*/
-/*	Description:	For the hi-res sounds (audio/hires_audio.cpp). They only read			*/
+/*	Description:	For the hi-res sounds and picture (core/GameState.h). They only read	*/
 /*	======================================================================================= */
 
 // The engine's revs, the car's sideways speed, and whether the accelerator is down
@@ -4590,6 +4590,18 @@ void PlayerSoundValues (long *revs, long *slide, bool *accelerator)
 long PlayerEdgeSide (void)
 {
 	return (which_side_byte == 0x80) ? -1 : (which_side_byte == 0x40) ? 1 : 0;
+}
+
+// How far the steering is turned: -15 (left) to 15 (right)
+long PlayerSteering (void)
+{
+	return left_right_value;
+}
+
+// Whether the car hangs from the crane's chains
+bool PlayerOnChains (void)
+{
+	return (on_chains != 0);
 }
 
 #ifdef NOT_USED
