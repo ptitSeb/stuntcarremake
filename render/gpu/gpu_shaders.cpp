@@ -17,6 +17,7 @@ struct ShaderCode
 const ShaderCode shaders[] = {
 	SHADER(solid_vert), SHADER(solid_frag), SHADER(ground_frag), SHADER(track_vert), SHADER(track_frag),
 	SHADER(sky_vert), SHADER(sky_frag), SHADER(shadow_vert), SHADER(shadow_frag),
+	SHADER(model_vert), SHADER(model_frag), SHADER(flame_frag),
 	SHADER(sprite_vert), SHADER(sprite_frag), SHADER(text_vert), SHADER(text_frag),
 };
 #undef SHADER

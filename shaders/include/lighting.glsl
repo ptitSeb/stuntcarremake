@@ -43,6 +43,14 @@ float Sunlight( vec3 world, vec3 normal )
 	return mix(sunFar, SunIn(shadowNearMap, near), useNear);
 }
 
+// The same from the far map only: for the cockpit, which the player's own car would shadow in the near one
+float SunlightFar( vec3 world, vec3 normal )
+{
+	vec3 towardsSun = dot(normal, sun.xyz) < 0.0 ? -normal : normal;
+	vec3 far = InMap(shadowFar, world + towardsSun * 60.0 + sun.xyz * 60.0);
+	return (far.z >= 1.0 || any(lessThan(far.xy, vec2(0.0))) || any(greaterThan(far.xy, vec2(1.0)))) ? 1.0 : SunIn(shadowFarMap, far);
+}
+
 // A surface's colour as lit: light from all round, and sunlight where the sun reaches.
 // Faces are lit from either side: the track's faces don't all wind the same way.
 vec3 Lit( vec3 colour, vec3 world, vec3 normal )

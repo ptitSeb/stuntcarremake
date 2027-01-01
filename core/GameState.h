@@ -32,6 +32,9 @@ struct CarView
 	long lap;							// lapNumber[]
 	long forward_speed;					// player_z_speed, opponents_z_speed
 	bool accelerating;					// its engine is pushing it on
+	bool on_chains;						// hanging from the crane's chains
+	float lap_started;					// race.clock when its lap began
+	float last_lap;						// how long its last whole lap took, in seconds, or 0
 };
 
 struct CameraView
@@ -52,7 +55,9 @@ struct DriverView
 	long damage;						// crack in the roll cage (new_damage)
 	long holes;							// holes in the roll cage (nholes)
 	long boost_left;					// boostReserve
+	long boost_full;					// what it was at the start of the race
 	bool boost_on;						// boost_activated: the flames are showing
+	long steering;						// left_right_value: -15 (left) to 15 (right)
 	long left_wheel_angle, right_wheel_angle;
 	long front_left_below_road, front_right_below_road;	// for the cockpit's wheels
 	long chains;						// how far down the cockpit the crane's chains reach (CraneChainsBottom)
@@ -98,6 +103,7 @@ struct RaceView
 	long crane_prompt;					// CranePrompt: 1 the crane is about to drop the car, 2 when boost is pressed
 	long start_piece;					// the start line is at the end of this piece (StartLinePiece)
 	double start_time, end_time;		// DXUTGetTime() at the start and end of the race
+	float clock;						// seconds raced, without the pauses
 };
 
 struct GameState

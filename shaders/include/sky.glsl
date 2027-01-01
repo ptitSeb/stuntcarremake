@@ -1,5 +1,6 @@
 // The sky in a direction: deep blue overhead, hazy at the horizon, and clouds drifting on a layer
-// high above the track. Include noise.glsl and atmosphere.glsl first.
+// high above the track. Used for the sky itself (sky.frag) and for reflections in the cars'
+// paint and chrome (model.frag). Include noise.glsl and atmosphere.glsl first.
 
 const float CLOUD_HEIGHT = 30000.0;			// above the camera (a track cube is 4096 units across)
 const vec2 WIND = vec2(90.0, 35.0);			// units a second

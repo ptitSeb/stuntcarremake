@@ -1,0 +1,4 @@
+# What the scripts in src make besides the models: test pictures, Blender's backups, Python's cache
+previews/
+*.blend1
+__pycache__/

@@ -13,6 +13,8 @@ that carries an additional notice.
 | `Common/DXUT (original).cpp` | Unmodified snapshot of the SDK's DXUT, kept for comparison with the local changes | Same as above. |
 | `Common/*.sln`, `Common/*.vcproj`, `Common/directx.ico`, `Common/stunt.ico` | Sample project files from the upstream release | Inherited, not relicensed. |
 | `stb_image.h` | stb_image v2.22 by Sean Barrett (http://nothings.org/stb) | Public domain. |
+| `render/gpu/third_party/cgltf.h` | cgltf v1.15 by Johannes Kuhlmann (https://github.com/jkuhlmann/cgltf), which reads the hi-res picture's models | MIT licence; the notice is at the end of the file. |
+| `Models/*` | The hi-res picture's car and cockpit, their Blender files and the scripts that build them | The project's own work, under LGPL-3.0-or-later like the code. |
 | `DejaVuSans-Bold.ttf` | DejaVu font, see [LICENSE-DejaVu](LICENSE-DejaVu) | © Bitstream (Bitstream Vera) and © Tavmjong Bah (Arev glyphs); DejaVu's own changes are public domain; no embedding restrictions. |
 | `Sounds/*.wav` | Samples used by the Windows audio path (`wavefunctions.cpp`) and by the original game | Game audio remains © its rights holders. |
 | `Bitmap/*.bmp`, `Bitmap/*.png`, `Tracks/*.bin`, `StuntCarRacer.jpg`, `icon.png`, `icon48.png`, `icon256.png` | Graphics derived from, or in the style of, the Amiga/Atari ST game *Stunt Car Racer* (Digital Image Design / Ocean) | Not licensed by this project; shipped so the port can run the original data. |
