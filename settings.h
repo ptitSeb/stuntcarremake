@@ -19,6 +19,8 @@ typedef enum
 	SETTING_TRACK,			// the last track, 1 to 8
 	SETTING_SUPER_LEAGUE,	// the last league, 0 or 1
 	SETTING_SOUNDS,			// 0 classic, 1 hi-res
+	SETTING_RENDERER,		// 0 classic, 1 hi-res picture (a restart is needed to use it)
+	SETTING_MODELS,			// the hi-res picture's detailed models, 0 or 1
 	NUM_SETTINGS
 	} SettingType;
 

@@ -70,7 +70,9 @@ static const struct
 	{L"Crane", SETTING_CRANE},
 	{L"Scenery", SETTING_SCENERY},
 	{L"Sounds", SETTING_SOUNDS},
-	{L"Sound volume", SETTING_VOLUME}
+	{L"Sound volume", SETTING_VOLUME},
+	{L"Renderer", SETTING_RENDERER},
+	{L"Hi-res models", SETTING_MODELS}
 };
 
 static MenuPageType trackMenuPage = MENU_MAIN;
@@ -200,7 +202,7 @@ bool GetMenuValue (long row, WCHAR *text)
 		return false;
 
 	const long value = GetGameSetting(setting);
-	if (setting == SETTING_SOUNDS)
+	if ((setting == SETTING_SOUNDS) || (setting == SETTING_RENDERER))
 		StringCchPrintf( text, MAX_MENU_TEXT, L"< %ls >", value ? L"Hi-res" : L"Classic" );
 	else if (GetSettingMaximum(setting) == 1)
 		StringCchPrintf( text, MAX_MENU_TEXT, L"< %ls >", value ? L"On" : L"Off" );

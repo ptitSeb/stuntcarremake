@@ -201,6 +201,10 @@ or, on macOS:
 open build/StuntCarRacer.app --args --renderer=hires
 ```
 
+It can also be chosen with "Renderer" on the settings page, which needs a restart; there,
+"Hi-res models" also turns the detailed car and cockpit on or off. The command line comes
+first, over the saved setting.
+
 During a race it always draws at the screen's refresh rate, as smooth drawing does, and
 it has only one scenery, so I, F4 and those two settings are not used. The classic picture is the default,
 and is used if there is no driver for Metal or Vulkan.

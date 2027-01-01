@@ -25,7 +25,9 @@ static struct
 	{"volume",			0, 10,	10},
 	{"track",			1, 8,	1},
 	{"super_league",	0, 1,	0},
-	{"hires_sounds",	0, 1,	0}
+	{"hires_sounds",	0, 1,	0},
+	{"renderer",		0, 1,	0},
+	{"hires_models",	0, 1,	1}
 };
 
 #define	MAX_FILE_SIZE	(65536)		// anything longer isn't ours

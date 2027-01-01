@@ -29,6 +29,7 @@
 #include "Opponent_Behaviour.h"	// NO_OPPONENT
 #include "StuntCarRacer.h"		// the screen layouts (BASE_WIDTH_*, BASE_HEIGHT)
 #include "menu.h"
+#include "settings.h"			// SETTING_MODELS: whether the detailed models are drawn
 
 extern WCHAR *opponentNames[];	// Opponent_Behaviour.cpp
 extern int wideScreen;			// StuntCarRacer.cpp: 800 by 480 rather than 640 by 480
@@ -433,6 +434,7 @@ struct GpuRenderer : public IRenderer
 	Mesh car;								// the simple car, for when the detailed one's file is missing
 	Mesh trackRoad;							// a RoadPlace for each of the track's vertices
 	bool carBuiltSuperLeague;
+	bool carBuiltModels;							// whether the last car was the detailed one
 	SDL_GPUGraphicsPipeline *modelPipeline;			// the detailed models (model.vert, model.frag)
 	SDL_GPUGraphicsPipeline *modelShadowPipeline;	// and their shadows
 	SDL_GPUGraphicsPipeline *flamePipeline;			// the boost's flames, added to what's behind (flame.frag)
@@ -444,6 +446,7 @@ struct GpuRenderer : public IRenderer
 	Mesh cockpitSteering, cockpitNeedle[COCKPIT_NEEDLES];
 	Mesh damageLights;						// the strip of them on the cockpit (BuildDamageLights)
 	bool cockpitLoaded, cockpitBuiltSuperLeague;
+	bool cockpitBuiltModels;						// whether the last cockpit was the detailed one
 	float steeringTurn;						// the steering wheel's angle (radians), easing towards the steering
 	float needleTurn[COCKPIT_NEEDLES];		// the same for the dials' needles (CockpitNeedle)
 	Uint64 steeringTime;					// when they were last moved (SDL_GetTicksNS)
@@ -482,8 +485,8 @@ struct GpuRenderer : public IRenderer
 		groundPipeline( NULL ), solidPipeline( NULL ), trackPipeline( NULL ), shadowPipeline( NULL ), shadowFormat( SDL_GPU_TEXTUREFORMAT_D16_UNORM ),
 		shadowNearMap( NULL ), shadowFarMap( NULL ), shadowCockpitMap( NULL ), shadowSampler( NULL ), depthFormat( SDL_GPU_TEXTUREFORMAT_D16_UNORM ),
 		sampleCount( SDL_GPU_SAMPLECOUNT_1 ), depthTexture( NULL ), msaaTexture( NULL ), targetWidth( 0 ), targetHeight( 0 ),
-		carBuiltSuperLeague( false ), modelPipeline( NULL ), modelShadowPipeline( NULL ), flamePipeline( NULL ),
-		cockpitLoaded( false ), cockpitBuiltSuperLeague( false ), steeringTurn( 0.0f ), steeringTime( 0 ), highestRoad( 0.0f ),
+		carBuiltSuperLeague( false ), carBuiltModels( false ), modelPipeline( NULL ), modelShadowPipeline( NULL ), flamePipeline( NULL ),
+		cockpitLoaded( false ), cockpitBuiltSuperLeague( false ), cockpitBuiltModels( false ), steeringTurn( 0.0f ), steeringTime( 0 ), highestRoad( 0.0f ),
 		instruments( NULL ), instrumentsMsaa( NULL ), instrumentsDepth( NULL ), textLayer( ON_SCREEN ), screenSprites( 0 ),
 		trackBuiltFor( -2 ), trackBuiltSuperLeague( false ), sampler( NULL ),
 		vertexBuffer( NULL ), indexBuffer( NULL ), transfer( NULL ), vertexCapacity( 0 ), indexCapacity( 0 ),
@@ -997,16 +1000,19 @@ struct GpuRenderer : public IRenderer
 		mesh.vertices = 0;
 	}
 
-	// The detailed car: its body and its two sizes of wheel, both cars alike. Without its file, the simple one.
+	// The detailed car: its body and its two sizes of wheel, both cars alike. Without its file, or
+	// with the setting off, the simple one.
 	void UpdateCar( bool superLeague )
 	{
-		if ((carBody.buffer || car.buffer) && superLeague == carBuiltSuperLeague)
+		const bool models = GetSetting(SETTING_MODELS) != 0;
+		if ((carBody.buffer || car.buffer) && superLeague == carBuiltSuperLeague && models == carBuiltModels)
 			return;
 		Mesh *parts[] = { &car, &carBody, &frontWheel, &rearWheel, &carFlame };
 		for (size_t i = 0; i < sizeof(parts) / sizeof(parts[0]); i++)
 			ReleaseMesh( *parts[i] );
 		carBuiltSuperLeague = superLeague;
-		if (!LoadCarModel( CAR_MODEL_FILE, carModel, superLeague ))
+		carBuiltModels = models;
+		if (!models || !LoadCarModel( CAR_MODEL_FILE, carModel, superLeague ))
 		{
 			BuildSimpleCar( superLeague );
 			return;
@@ -1782,10 +1788,12 @@ struct GpuRenderer : public IRenderer
 		return instruments && instrumentsDepth;
 	}
 
-	// The 3D cockpit, for the league. Without its file the classic one is drawn (AddCockpit).
+	// The 3D cockpit, for the league. Without its file, or with the setting off, the classic one is
+	// drawn (AddCockpit).
 	void UpdateCockpit( bool superLeague )
 	{
-		if (cockpitLoaded && superLeague == cockpitBuiltSuperLeague)
+		const bool models = GetSetting(SETTING_MODELS) != 0;
+		if (cockpitLoaded && superLeague == cockpitBuiltSuperLeague && models == cockpitBuiltModels)
 			return;
 		Mesh *parts[] = { &cockpitBody, &cockpitWheel, &cockpitArms, &cockpitSteering, &cockpitFlame, &cockpitNeedle[NEEDLE_SPEED],
 						  &cockpitNeedle[NEEDLE_REVS], &cockpitNeedle[NEEDLE_HEIGHT], &damageLights };
@@ -1793,7 +1801,8 @@ struct GpuRenderer : public IRenderer
 			ReleaseMesh( *parts[i] );
 		cockpitLoaded = true;
 		cockpitBuiltSuperLeague = superLeague;
-		if (!LoadCockpitModel( COCKPIT_MODEL_FILE, cockpitModel, superLeague ))
+		cockpitBuiltModels = models;
+		if (!models || !LoadCockpitModel( COCKPIT_MODEL_FILE, cockpitModel, superLeague ))
 			return;
 		cockpitBody = UploadModel( cockpitModel.body );
 		cockpitWheel = UploadModel( cockpitModel.wheel );

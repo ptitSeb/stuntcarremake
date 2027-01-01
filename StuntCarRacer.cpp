@@ -1407,6 +1407,9 @@ bool IsSettingUsed( SettingType setting )
 #ifndef USE_HIRES_AUDIO
 	if (setting == SETTING_SOUNDS) return false;
 #endif
+#ifndef USE_GPU
+	if ((setting == SETTING_RENDERER) || (setting == SETTING_MODELS)) return false;
+#endif
 	return true;
 	}
 
@@ -1537,6 +1540,10 @@ static void HandleTrackMenu( CDXUTTextHelper &txtHelper )
 	if (page == MENU_SETTINGS)
 		{
 		txtHelper.DrawTextLine( L"Up and down to move, left and right to change, Escape to go back" );
+		if (IsSettingUsed(SETTING_RENDERER))
+			txtHelper.DrawTextLine( L"The renderer only changes after a restart" );
+		if (IsSettingUsed(SETTING_MODELS))
+			txtHelper.DrawTextLine( L"The hi-res models only work with the hi-res renderer" );
 		return;
 		}
 	if (page == MENU_MAIN)
@@ -2959,7 +2966,7 @@ int main(int argc, const char** argv)
 	int customWidth = 0;
 	int customHeight = 0;
 	float customScale = 0.0f;
-	const char *rendererName = "classic";
+	const char *rendererName = NULL;	// --renderer=, or the saved setting
 
 	for (int i=1; i<argc; i++) {
 		if(!strcmp(argv[i], "--wreck"))
@@ -3016,6 +3023,9 @@ int main(int argc, const char** argv)
 		}
 		else givehelp = 1;
 	}
+	// Without --renderer=, the saved setting decides (the command line comes first)
+	if(!rendererName)
+		rendererName = GetSetting(SETTING_RENDERER) ? "hires" : "classic";
 	if(!strcmp(rendererName, "hires")) {
 #ifdef USE_GPU
 		if(!GpuAvailable()) {
