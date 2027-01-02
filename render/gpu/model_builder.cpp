@@ -55,16 +55,16 @@ void ModelBuilder::Surface( int nu, int nv, const std::function<glm::vec3( float
 			glm::vec3 du = p[j * cols + i1] - p[j * cols + i0];
 			glm::vec3 dv = p[j1 * cols + i] - p[j0 * cols + i];
 			glm::vec3 c = glm::cross( du, dv );
-			if (glm::length( c ) < 1e-8f)
+			if (glm::length( c ) <= 1e-3f * glm::dot( dv, dv ))
 			{
-				// a pole: the average of the next ring's normals
+				// a pole (its points may be a rounding error apart): the average of the next ring's normals
 				int jn = (j == 0) ? 1 : nv - 1;
 				glm::vec3 sum( 0.0f );
 				for (int k = 0; k < nu; k++)
 				{
 					glm::vec3 a = p[jn * cols + k + 1] - p[jn * cols + k];
 					glm::vec3 b = p[jn * cols + k] - p[j * cols + k];
-					sum += glm::cross( a, b ) * (j == 0 ? -1.0f : 1.0f);
+					sum += glm::cross( a, b ) * (j == 0 ? 1.0f : -1.0f);
 				}
 				c = sum;
 			}
@@ -145,6 +145,31 @@ void ModelBuilder::Ellipsoid( const glm::vec3 &centre, const glm::vec3 &radii, c
 		float a = u * 2 * PI, b = (v - 0.5f) * PI;
 		return centre + glm::vec3( cosf( b ) * cosf( a ) * radii.x, sinf( b ) * radii.y, cosf( b ) * sinf( a ) * radii.z );
 	}, m, true );
+}
+
+void ModelBuilder::Polygon( const std::vector<glm::vec3> &points, const Material &m )
+{
+	const size_t n = points.size();
+	if (n < 3)
+		return;
+	glm::vec3 centre( 0.0f ), normal( 0.0f );
+	for (size_t i = 0; i < n; i++)
+		centre += points[i] / static_cast<float>(n);
+	for (size_t i = 0; i < n; i++)
+		normal += glm::cross( points[i] - centre, points[(i + 1) % n] - centre );
+	normal = glm::normalize( normal );
+	auto vertex = [&]( const glm::vec3 &p )
+	{
+		ModelVertex v = { p.x, p.y, p.z, normal.x, normal.y, normal.z, m.colour.r, m.colour.g, m.colour.b,
+						  m.metal, m.rough, static_cast<float>(m.pattern), 1.0f, p.x / 10.0f, p.y / 10.0f, m.extra };
+		return v;
+	};
+	for (size_t i = 0; i < n; i++)
+	{
+		vertices.push_back( vertex( centre ) );
+		vertices.push_back( vertex( points[i] ) );
+		vertices.push_back( vertex( points[(i + 1) % n] ) );
+	}
 }
 
 void BuildFlames( std::vector<ModelVertex> &out, const std::vector<glm::vec3> &at, const std::vector<glm::vec3> &direction,
